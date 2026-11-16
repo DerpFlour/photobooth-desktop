@@ -51,8 +51,9 @@ export const BUILT_IN_TEMPLATES: TemplateConfig[] = [
   { id: 'lilac', name: 'Lilac Dream', category: 'Playful', layoutIds: ['strip-4'], enabled: false, backgroundColor: '#DCCBFF', slotColor: '#FFFFFF', textColor: '#5B3FA8', footerText: 'dreamy' }
 ]
 
-// Built-in + imported frames, with the admin's on/off switches applied.
-// Rebuilt only when the content changes, so the list is stable between renders.
+// Built-in + imported frames, with the admin's on/off switches and categories
+// applied. Rebuilt only when the content changes, so the list is stable
+// between renders.
 let cachedFor: ContentFile | null = null
 let cached: TemplateConfig[] = []
 
@@ -62,13 +63,15 @@ export function getAllTemplates(): TemplateConfig[] {
     cached = [
       ...BUILT_IN_TEMPLATES.map((t) => ({
         ...t,
-        enabled: content.templateEnabled[t.id] ?? t.enabled !== false
+        enabled: content.templateEnabled[t.id] ?? t.enabled !== false,
+        categories: content.templateCategories[t.id] ?? [t.category ?? 'More']
       })),
       ...content.customTemplates.map(
         (c): TemplateConfig => ({
           id: c.id,
           name: c.name,
           category: c.category || 'My frames',
+          categories: content.templateCategories[c.id] ?? [c.category || 'My frames'],
           layoutIds: [c.layoutId],
           backgroundColor: c.backgroundColor,
           slotColor: c.slotColor,
@@ -83,6 +86,26 @@ export function getAllTemplates(): TemplateConfig[] {
     cachedFor = content
   }
   return cached
+}
+
+// Every category a frame appears under.
+export const categoriesOf = (t: TemplateConfig): string[] =>
+  t.categories && t.categories.length > 0 ? t.categories : [t.category ?? 'More']
+
+// Puts category names in the admin's order. Any it doesn't mention come last.
+export function sortCategories(names: string[], order: string[]): string[] {
+  const known = order.filter((n) => names.includes(n))
+  return [...known, ...names.filter((n) => !known.includes(n))]
+}
+
+// Frames whose best category ranks highest come first (otherwise unchanged).
+export function orderByCategory(list: TemplateConfig[], order: string[]): TemplateConfig[] {
+  const rank = (t: TemplateConfig): number =>
+    Math.min(...categoriesOf(t).map((c) => (order.indexOf(c) < 0 ? 999 : order.indexOf(c))))
+  return list
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
+    .map((x) => x.t)
 }
 
 // Finds any template, even a switched-off one (older sessions may use it).

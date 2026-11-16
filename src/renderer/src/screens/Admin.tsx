@@ -10,6 +10,7 @@ import { getTemplateById } from '../config/templates'
 import { printSession, printTestPage, saveSheetFor } from '../render/printing'
 import { PAPERS } from '../render/sheet'
 import { THEMES } from '../theme'
+import { AdminCheck } from './AdminCheck'
 import { AdminContent } from './AdminContent'
 import { useNav } from '../state/nav'
 import { useSettings } from '../state/settings'
@@ -23,7 +24,7 @@ const fmt = (bytes: number): string =>
 let failedAttempts = 0
 let lockedUntil = 0
 
-type Tab = 'sessions' | 'content' | 'storage' | 'settings'
+type Tab = 'sessions' | 'content' | 'storage' | 'check' | 'settings'
 
 export function Admin({ initiallyUnlocked }: { initiallyUnlocked: boolean }): React.JSX.Element {
   const [unlocked, setUnlocked] = useState(initiallyUnlocked)
@@ -200,7 +201,7 @@ function AdminPanel(): React.JSX.Element {
       <div className="admin-head">
         <h1 className="admin-title">Admin</h1>
         <div className="admin-tabs tabs">
-          {(['sessions', 'content', 'storage', 'settings'] as Tab[]).map((t) => (
+          {(['sessions', 'content', 'storage', 'check', 'settings'] as Tab[]).map((t) => (
             <button
               key={t}
               className={`tab ${tab === t ? 'active' : ''}`}
@@ -209,7 +210,7 @@ function AdminPanel(): React.JSX.Element {
                 setNotice('')
               }}
             >
-              {t === 'sessions' ? 'Sessions' : t === 'content' ? 'Content' : t === 'storage' ? 'Storage' : 'Settings'}
+              {t === 'sessions' ? 'Sessions' : t === 'content' ? 'Content' : t === 'storage' ? 'Storage' : t === 'check' ? 'Check' : 'Settings'}
             </button>
           ))}
         </div>
@@ -263,6 +264,9 @@ function AdminPanel(): React.JSX.Element {
 
         {/* ------------- CONTENT (layouts and frames) ------------- */}
         {tab === 'content' && <AdminContent />}
+
+        {/* ------------- CHECK (ready check and booth program) ------------- */}
+        {tab === 'check' && <AdminCheck />}
         
         {/* ------------- SETTINGS ------------- */}
         {tab === 'settings' && (
@@ -309,7 +313,8 @@ function AdminPanel(): React.JSX.Element {
             <NumberRow label="Smoothness" hint="Frames per second. Higher = smoother but a bigger file" value={settings.gifFps} min={5} max={15} step={1} unit=" fps" onChange={(v) => update({ gifFps: v })} />
             <NumberRow label="Clip size (width)" hint="Smaller files load faster on guests' phones" value={settings.gifWidth} min={240} max={480} step={60} unit=" px" onChange={(v) => update({ gifWidth: v })} />
             <NumberRow label="Pause on the finished strip" hint="Shown at the end of each loop" value={settings.gifHoldSeconds} min={0} max={5} step={1} unit=" s" onChange={(v) => update({ gifHoldSeconds: v })} />
-
+            <NumberRow label="Largest clip file" hint="Bigger clips are automatically made smaller so phones download them quickly" value={settings.gifMaxMB} min={2} max={14} step={1} unit=" MB" onChange={(v) => update({ gifMaxMB: v })} />
+              
             <h2 className="group-title">Online sharing (QR code)</h2>
             <ToggleRow label="Show a QR code so guests can download their photos" hint="Needs the website address and booth key below" value={settings.cloudEnabled} onChange={(v) => update({ cloudEnabled: v })} />
             <TextRow label="Website address" hint="From Vercel, for example https://photobooth-gallery-lac.vercel.app" value={settings.cloudBaseUrl} placeholder="https://your-site.vercel.app" onSave={(v) => update({ cloudBaseUrl: v })} />
@@ -416,6 +421,11 @@ function AdminPanel(): React.JSX.Element {
             <NumberRow label="Delete sessions older than" hint="0 = keep forever" value={settings.retentionDays} min={0} max={365} step={7} unit=" days" onChange={(v) => update({ retentionDays: v })} />
             <NumberRow label="Maximum sessions kept" value={settings.maxSessions} min={50} max={5000} step={50} onChange={(v) => update({ maxSessions: v })} />
             <NumberRow label="Keep this much space free" value={settings.minFreeSpaceMB} min={100} max={5000} step={100} unit=" MB" onChange={(v) => update({ minFreeSpaceMB: v })} />
+
+            <h2 className="group-title">This computer</h2>
+            <ToggleRow label="Keep the screen awake" hint="Stops Windows from sleeping or turning the screen off while the booth is open" value={settings.keepAwake} onChange={(v) => update({ keepAwake: v })} />
+            <ToggleRow label="Open the booth when Windows starts" hint="Installed app only. The booth opens by itself after the laptop is switched on" value={settings.autoStart} onChange={(v) => update({ autoStart: v })} />
+            <ToggleRow label="Lock the booth (event mode)" hint="Installed app only. Turns off F11, Ctrl+Q, Ctrl+Shift+M and the close button. Quit with Check > Exit booth. Move the booth to the tablet BEFORE turning this on" value={settings.kioskLock} onChange={(v) => update({ kioskLock: v })} />
 
             <h2 className="group-title">Security</h2>
             <div className="row">

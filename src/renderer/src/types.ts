@@ -13,7 +13,8 @@ export type LayoutConfig = {
 }
 
 // A frame/template. `overlays` maps a layout id to a transparent PNG file
-// name inside src/renderer/src/assets/frames. No overlay = solid colors.
+// name (built-in frames: a file in assets/frames; imported frames: a file in
+// the data folder). No overlay = solid colors.
 export type TemplateConfig = {
   id: string
   name: string
@@ -23,8 +24,10 @@ export type TemplateConfig = {
   textColor: string
   footerText: string
   overlays?: Record<string, string>
+  enabled?: boolean // false = hidden from guests (still used by old sessions)
   custom?: boolean // imported by the admin (can be deleted)
-  category?: string // the group shown in the category picker
+  category?: string // its own (first) category
+  categories?: string[] // every category it appears under, in the picker
 }
 
 // A photo taken by the camera. It lives in memory until the session ends.

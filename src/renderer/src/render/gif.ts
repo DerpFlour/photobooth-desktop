@@ -6,6 +6,104 @@ const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 
 
 type Composite = { data: ImageData; delay: number }
 
+// How different a pixel must be (red + green + blue differences added up)
+// before it counts as "changed". Smaller differences are just camera noise,
+// and storing them as "unchanged" makes the file much smaller.
+const CHANGE_THRESHOLD = 24
+
+// Keeps every `step`-th footage frame. The time of the skipped frames is added
+// to the frame that is kept, so the clip lasts exactly as long. The last frame
+// (the finished strip) is always kept.
+function thin(frames: Composite[], step: number): Composite[] {
+  if (step <= 1) return frames
+  const body = frames.slice(0, -1)
+  const hold = frames[frames.length - 1]
+  const kept: Composite[] = []
+  for (let i = 0; i < body.length; i += step) {
+    let delay = 0
+    for (let j = i; j < Math.min(i + step, body.length); j++) delay += body[j].delay
+    kept.push({ data: body[i].data, delay })
+  }
+  kept.push(hold)
+  return kept
+}
+
+// Writes the frames as a GIF that only stores what CHANGED between frames.
+async function encode(
+  frames: Composite[],
+  onProgress?: (done: number, total: number) => void
+): Promise<Uint8Array> {
+  const { width: w, height: h } = frames[0].data
+  const pixels = w * h
+
+  // ONE shared palette for the whole clip (built from a sample of frames),
+  // so colors don't flicker. Only 255 colors: one slot stays free to mean "unchanged".
+  const sampleFrames = Math.min(6, frames.length)
+  const stride = 3 // every 3rd pixel is plenty for choosing colors
+  const perFrame = Math.ceil(pixels / stride)
+  const sample = new Uint8ClampedArray(sampleFrames * perFrame * 4)
+  let n = 0
+  for (let s = 0; s < sampleFrames; s++) {
+    const d = frames[Math.floor((s * (frames.length - 1)) / Math.max(1, sampleFrames - 1))].data.data
+    for (let p = 0; p < pixels; p += stride) {
+      const i = p * 4
+      sample[n++] = d[i]
+      sample[n++] = d[i + 1]
+      sample[n++] = d[i + 2]
+      sample[n++] = d[i + 3]
+    }
+  }
+  const palette = quantize(sample.subarray(0, n), 255)
+  const transparentIndex = palette.length // the spare slot at the end = "unchanged"
+  const writePalette = [...palette, [0, 0, 0]]
+
+  const gif = GIFEncoder()
+  const shown = new Uint8ClampedArray(pixels * 4) // what a viewer currently sees
+  for (let f = 0; f < frames.length; f++) {
+    const src = frames[f].data.data
+    const index = applyPalette(src, palette)
+
+    if (f === 0) {
+      // The first frame is stored in full.
+      for (let p = 0; p < pixels; p++) {
+        const c = palette[index[p]]
+        const i = p * 4
+        shown[i] = c[0]
+        shown[i + 1] = c[1]
+        shown[i + 2] = c[2]
+      }
+    } else {
+      // Later frames: pixels that still look like what's on screen become "unchanged".
+      for (let p = 0; p < pixels; p++) {
+        const i = p * 4
+        const diff =
+          Math.abs(src[i] - shown[i]) + Math.abs(src[i + 1] - shown[i + 1]) + Math.abs(src[i + 2] - shown[i + 2])
+        if (diff <= CHANGE_THRESHOLD) {
+          index[p] = transparentIndex
+        } else {
+          const c = palette[index[p]]
+          shown[i] = c[0]
+          shown[i + 1] = c[1]
+          shown[i + 2] = c[2]
+        }
+      }
+    }
+
+    gif.writeFrame(index, w, h, {
+      palette: f === 0 ? writePalette : undefined, // the first frame sets the shared palette
+      transparent: f > 0,
+      transparentIndex,
+      delay: frames[f].delay,
+      repeat: 0, // loop forever
+      dispose: 1 // leave the previous picture in place (so "unchanged" shows through)
+    })
+    onProgress?.(f + 1, frames.length)
+    await pause()
+  }
+  gif.finish()
+  return gif.bytes()
+}
+
 // Builds the animated strip: the finished strip's frame, filter and stickers,
 // with EVERY photo window playing its own footage at the same time, ending on
 // a pause with the finished photos. It reuses drawStrip(), the same drawing
@@ -19,9 +117,10 @@ export async function renderClipGif(o: {
   fps: number
   width: number // width of the animated strip in pixels
   holdMs: number // pause on the finished strip
+  maxBytes: number // if the clip would be bigger, frames are dropped until it fits
   onProgress?: (label: string, done: number, total: number) => void
 }): Promise<Uint8Array | null> {
-  const { layout, template, edit, finalAssets, shots, fps, width, holdMs, onProgress } = o
+  const { layout, template, edit, finalAssets, shots, fps, width, holdMs, maxBytes, onProgress } = o
   const ids = finalAssets.photoIds
   const longest = Math.max(0, ...ids.map((id) => shots[id]?.length ?? 0))
   if (longest === 0) return null // nothing was recorded
@@ -58,33 +157,12 @@ export async function renderClipGif(o: {
   frames.push({ data: read(), delay: Math.max(100, Math.round(holdMs)) })
   onProgress?.('Creating your behind-the-scenes clip…', total, total)
 
-  // ONE shared palette for the whole clip (built from a sample of frames),
-  // so colors don't flicker from frame to frame.
-  const { width: w, height: h } = frames[0].data
-  const sampleFrames = Math.min(6, frames.length)
-  const stride = 3 // every 3rd pixel is plenty for choosing colors
-  const perFrame = Math.ceil((w * h) / stride)
-  const sample = new Uint8ClampedArray(sampleFrames * perFrame * 4)
-  let n = 0
-  for (let s = 0; s < sampleFrames; s++) {
-    const d = frames[Math.floor((s * (frames.length - 1)) / Math.max(1, sampleFrames - 1))].data.data
-    for (let p = 0; p < w * h; p += stride) {
-      const i = p * 4
-      sample[n++] = d[i]
-      sample[n++] = d[i + 1]
-      sample[n++] = d[i + 2]
-      sample[n++] = d[i + 3]
-    }
+  // Encode. If the file is bigger than allowed, drop frames and try again.
+  let best: Uint8Array | null = null
+  for (const step of [1, 2, 3, 4]) {
+    const label = step === 1 ? 'Finishing your clip…' : 'Making your clip a little smaller…'
+    best = await encode(thin(frames, step), (done, count) => onProgress?.(label, done, count))
+    if (best.length <= maxBytes) break
   }
-  const palette = quantize(sample.subarray(0, n), 256)
-
-  const gif = GIFEncoder()
-  for (let i = 0; i < frames.length; i++) {
-    const index = applyPalette(frames[i].data.data, palette)
-    gif.writeFrame(index, w, h, { palette, delay: frames[i].delay, repeat: 0 }) // 0 = loop forever
-    onProgress?.('Finishing your clip…', i + 1, frames.length)
-    await pause()
-  }
-  gif.finish()
-  return gif.bytes()
+  return best
 }

@@ -1,5 +1,5 @@
-appId: com.electron.app
-productName: photobooth-desktop
+appId: com.photobooth.desktop
+productName: Click Photobooth
 directories:
   buildResources: build
 files:
@@ -12,32 +12,18 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: photobooth-desktop
-nsis:
-  artifactName: ${name}-${version}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
-  createDesktopShortcut: always
-mac:
-  entitlementsInherit: build/entitlements.mac.plist
-  extendInfo:
-    - NSCameraUsageDescription: Application requests access to the device's camera.
-    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
-    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
-  notarize: false
-dmg:
-  artifactName: ${name}-${version}.${ext}
-linux:
   target:
-    - AppImage
-    - snap
-    - deb
-  maintainer: electronjs.org
-  category: Utility
-appImage:
-  artifactName: ${name}-${version}.${ext}
+    - nsis
+  icon: build/icon.ico
+  executableName: click-photobooth
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Click-Photobooth-${version}-setup.${ext}
+  shortcutName: Click Photobooth
+  uninstallDisplayName: Click Photobooth
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
 npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates

@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   gifFps: 8, // smoothness
   gifWidth: 360, // width of the whole animated strip in pixels
   gifHoldSeconds: 2, // pause on the finished strip at the end of each loop
+  gifMaxMB: 6, // a bigger clip is automatically made smaller (fewer frames) to fit
     // online sharing (QR code + the guest download page)
   cloudEnabled: false,
   cloudBaseUrl: '', // the website address from Vercel
@@ -38,6 +39,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   printMarginMm: 0, // 0 = edge to edge; raise it if the printer cuts off the edges
   printMaxPerSession: 2, // times a guest may press Print (0 = unlimited)
   printUseDriverPaper: false, // true = ignore our paper size, use the printer's own default
+  // this computer
+  keepAwake: true, // stop Windows from sleeping or turning the screen off
+  autoStart: false, // open the booth when Windows starts (installed app only)
+  kioskLock: false, // installed app only: no keyboard shortcuts, no close button
   // export
   exportFormat: 'jpeg',
   exportQuality: 95,

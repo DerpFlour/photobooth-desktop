@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const EMPTY: ContentFile = { customLayouts: [], customTemplates: [], layoutEnabled: {}, templateEnabled: {} }
+const EMPTY: ContentFile = { customLayouts: [], customTemplates: [], layoutEnabled: {}, templateEnabled: {}, templateCategories: {}, categoryOrder: [] }
 
 // The admin's layouts, frames and on/off switches. Kept outside React so the
 // layout and template lists can read them anywhere. Screens that must update

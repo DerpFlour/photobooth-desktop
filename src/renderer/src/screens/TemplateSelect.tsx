@@ -3,12 +3,10 @@ import { Button } from '../components/Button'
 import { LayoutPreview } from '../components/LayoutPreview'
 import { SwipeRow } from '../components/SwipeRow'
 import { getLayoutById } from '../config/layouts'
-import { getTemplateById, getTemplatesForLayout } from '../config/templates'
+import { categoriesOf, getTemplateById, getTemplatesForLayout, orderByCategory, sortCategories } from '../config/templates'
+import { getContent } from '../state/content'
 import { useNav } from '../state/nav'
 import { useSession } from '../state/session'
-import { TemplateConfig } from '../types'
-
-const categoryOf = (t: TemplateConfig): string => t.category ?? 'More'
 
 export function TemplateSelect(): React.JSX.Element | null {
   const nav = useNav()
@@ -23,9 +21,13 @@ export function TemplateSelect(): React.JSX.Element | null {
   if (!layout) return null
 
   const all = getTemplatesForLayout(layout.id)
-  const categories = Array.from(new Set(all.map(categoryOf)))
+  // The category buttons follow the order the admin chose.
+  const categories = sortCategories(Array.from(new Set(all.flatMap(categoriesOf))), getContent().categoryOrder)
   const showChips = categories.length > 1
-  const shown = category === 'All' || !categories.includes(category) ? all : all.filter((t) => categoryOf(t) === category)
+  const shown =
+    category === 'All' || !categories.includes(category)
+      ? orderByCategory(all, categories) // frames from the first category come first
+      : all.filter((t) => categoriesOf(t).includes(category))
   const selected = getTemplateById(templateId)
 
   // Sized from the space that is really there, so nothing is ever cut off.

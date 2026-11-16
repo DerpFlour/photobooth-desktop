@@ -30,7 +30,13 @@ const api: PhotoboothApi = {
   contentSet: (content) => ipcRenderer.invoke('content:set', content),
   contentPickPng: () => ipcRenderer.invoke('content:pickPng'),
   contentStoreFrame: (bytes) => ipcRenderer.invoke('content:storeFrame', bytes),
-  contentSaveGuide: (name, bytes) => ipcRenderer.invoke('content:saveGuide', name, bytes)
+  contentSaveGuide: (name, bytes) => ipcRenderer.invoke('content:saveGuide', name, bytes),
+  appInfo: () => ipcRenderer.invoke('app:info'),
+  appLog: (level, message) => ipcRenderer.invoke('app:log', level, message),
+  appOpenFolder: (kind) => ipcRenderer.invoke('app:openFolder', kind),
+  appRestart: () => ipcRenderer.invoke('app:restart'),
+  appExit: () => ipcRenderer.invoke('app:exit'),
+  appExportSessions: () => ipcRenderer.invoke('app:exportSessions')
 }
 
 contextBridge.exposeInMainWorld('api', api)

@@ -9,7 +9,14 @@ const BUILT_IN_LAYOUT_IDS = ['strip-4', 'grid-8']
 
 const userRoot = (): string => app.getPath('userData')
 const contentPath = (): string => join(userRoot(), 'data', 'content.json')
-const empty = (): ContentFile => ({ customLayouts: [], customTemplates: [], layoutEnabled: {}, templateEnabled: {} })
+const empty = (): ContentFile => ({
+  customLayouts: [],
+  customTemplates: [],
+  layoutEnabled: {},
+  templateEnabled: {},
+  templateCategories: {},
+  categoryOrder: []
+})
 
 let current: ContentFile = empty()
 
@@ -27,6 +34,35 @@ function flags(v: unknown): Record<string, boolean> {
   if (v && typeof v === 'object') {
     for (const [key, value] of Object.entries(v)) {
       if (typeof value === 'boolean' && key.length <= 64) out[key] = value
+    }
+  }
+  return out
+}
+
+// A tidy list of short, different words (used for the category names).
+function strings(v: unknown, maxItems: number, maxLen: number): string[] {
+  if (!Array.isArray(v)) return []
+  const cleaned = v
+    .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+    .map((x) => x.trim().slice(0, maxLen))
+  return cleaned.filter((x, i) => cleaned.indexOf(x) === i).slice(0, maxItems)
+}
+
+// id -> the categories a frame appears under. Also understands the older
+// one-category-per-frame setting, so nothing you chose before is lost.
+function categoryLists(r: Record<string, unknown>): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  const legacy = r.templateCategory
+  if (legacy && typeof legacy === 'object') {
+    for (const [key, value] of Object.entries(legacy)) {
+      if (typeof value === 'string' && value.trim() && key.length <= 64) out[key] = [value.trim().slice(0, 24)]
+    }
+  }
+  const lists = r.templateCategories
+  if (lists && typeof lists === 'object') {
+    for (const [key, value] of Object.entries(lists)) {
+      const list = strings(value, 8, 24)
+      if (list.length > 0 && key.length <= 64) out[key] = list
     }
   }
   return out
@@ -80,7 +116,9 @@ function sanitize(raw: unknown): ContentFile {
     customLayouts,
     customTemplates,
     layoutEnabled: flags(r.layoutEnabled),
-    templateEnabled: flags(r.templateEnabled)
+    templateEnabled: flags(r.templateEnabled),
+    templateCategories: categoryLists(r),
+    categoryOrder: strings(r.categoryOrder, 40, 24)
   }
 }
 

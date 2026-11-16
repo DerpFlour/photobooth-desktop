@@ -17,6 +17,7 @@ declare global {
     gifFps: number
     gifWidth: number
     gifHoldSeconds: number
+    gifMaxMB: number
     // online sharing
     cloudEnabled: boolean
     cloudBaseUrl: string
@@ -37,6 +38,10 @@ declare global {
     printMarginMm: number // white border (0 = edge to edge)
     printMaxPerSession: number // 0 = unlimited
     printUseDriverPaper: boolean // let the printer choose the paper size
+    // this computer
+    keepAwake: boolean
+    autoStart: boolean
+    kioskLock: boolean
     // export
     exportFormat: 'jpeg' | 'png'
     exportQuality: number
@@ -110,6 +115,18 @@ declare global {
     customTemplates: CustomTemplate[]
     layoutEnabled: Record<string, boolean> // id -> on/off (missing = on)
     templateEnabled: Record<string, boolean> // id -> on/off (missing = its default)
+    templateCategories: Record<string, string[]> // id -> every category it appears under (missing = its own)
+    categoryOrder: string[] // the order of the category buttons guests see
+  }
+
+  interface AppInfo {
+    version: string
+    packaged: boolean // true in the installed app, false in "npm run dev"
+    dataPath: string
+    logsPath: string
+    autoStartActive: boolean
+    fullscreen: boolean
+    displays: { id: number; label: string; width: number; height: number; scale: number; primary: boolean; current: boolean }[]
   }
 
   interface PrinterEntry {
@@ -201,6 +218,12 @@ declare global {
     contentPickPng(): Promise<{ name: string; bytes: ArrayBuffer } | null>
     contentStoreFrame(bytes: ArrayBuffer): Promise<string>
     contentSaveGuide(name: string, bytes: ArrayBuffer): Promise<string>
+    appInfo(): Promise<AppInfo>
+    appLog(level: string, message: string): Promise<void>
+    appOpenFolder(kind: 'data' | 'logs'): Promise<void>
+    appRestart(): Promise<void>
+    appExit(): Promise<void>
+    appExportSessions(): Promise<{ ok: boolean; message: string }>
   }
 
   interface Window {

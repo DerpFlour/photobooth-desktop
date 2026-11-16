@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Button } from '../components/Button'
 import { Confirm } from '../components/Confirm'
 import { LayoutPreview } from '../components/LayoutPreview'
+import { Overlay } from '../components/Overlay'
 import { NumberRow } from '../components/SettingRows'
 import { customToLayout, getAllLayouts, isCustomLayoutId, slotProblem } from '../config/layouts'
-import { getAllTemplates, getTemplateById } from '../config/templates'
+import { categoriesOf, getAllTemplates, getTemplateById, sortCategories } from '../config/templates'
 import { saveContent, useContent } from '../state/content'
 import { LayoutConfig, TemplateConfig } from '../types'
 
@@ -156,6 +157,7 @@ export function AdminContent(): React.JSX.Element {
   const [draft, setDraft] = useState<Draft>(NEW_DRAFT)
   const [note, setNote] = useState('')
   const [ask, setAsk] = useState<Ask | null>(null)
+  const [catFor, setCatFor] = useState<TemplateConfig | null>(null)
 
   const layouts = getAllLayouts()
   const templates = getAllTemplates()
@@ -215,13 +217,19 @@ export function AdminContent(): React.JSX.Element {
         delete layoutEnabled[l.id]
         const gone = content.customTemplates.filter((t) => t.layoutId === l.id).map((t) => t.id)
         const templateEnabled = { ...content.templateEnabled }
-        gone.forEach((id) => delete templateEnabled[id])
+        const templateCategories = { ...content.templateCategories }
+        gone.forEach((id) => {
+          delete templateEnabled[id]
+          delete templateCategories[id]
+        })
         await save(
           {
             customLayouts: content.customLayouts.filter((x) => x.id !== l.id),
             customTemplates: content.customTemplates.filter((t) => t.layoutId !== l.id),
             layoutEnabled,
-            templateEnabled
+            templateEnabled,
+            templateCategories,
+            categoryOrder: content.categoryOrder
           },
           `Deleted "${l.name}".`
         )
@@ -235,15 +243,36 @@ export function AdminContent(): React.JSX.Element {
       yes: 'Delete',
       run: async () => {
         const templateEnabled = { ...content.templateEnabled }
+        const templateCategories = { ...content.templateCategories }
         delete templateEnabled[t.id]
+        delete templateCategories[t.id]
         await save(
-          { ...content, customTemplates: content.customTemplates.filter((x) => x.id !== t.id), templateEnabled },
+          {
+            ...content,
+            customTemplates: content.customTemplates.filter((x) => x.id !== t.id),
+            templateEnabled,
+            templateCategories
+          },
           `Deleted "${t.name}".`
         )
       }
     })
 
   const layoutName = (id: string): string => layouts.find((l) => l.id === id)?.name ?? id
+
+  // Categories in the order guests see them (including ones whose frames are switched off).
+  const orderedCategories = sortCategories(
+    Array.from(new Set(templates.flatMap(categoriesOf))),
+    content.categoryOrder
+  )
+  const moveCategory = (name: string, direction: -1 | 1): void => {
+    const list = [...orderedCategories]
+    const i = list.indexOf(name)
+    const j = i + direction
+    if (i < 0 || j < 0 || j >= list.length) return
+    ;[list[i], list[j]] = [list[j], list[i]]
+    void save({ ...content, categoryOrder: list }, `“${name}” moved.`)
+  }
 
   // ---------------- Layout builder ----------------
   if (view === 'layout') {
@@ -388,6 +417,24 @@ export function AdminContent(): React.JSX.Element {
         </div>
       ))}
 
+      <h2 className="group-title">Category order</h2>
+      <div className="row-hint" style={{ marginBottom: 10, fontSize: 24 }}>
+        Guests see the category buttons in this order. Move one up to give it priority.
+      </div>
+      {orderedCategories.map((name, i) => (
+        <div className="row" key={name}>
+          <div className="cm-rank">{i + 1}</div>
+          <div className="row-text">
+            <div className="row-label">{name}</div>
+            <div className="row-hint">
+              {templates.filter((t) => categoriesOf(t).includes(name)).length} frames
+            </div>
+          </div>
+          <button className="chip" disabled={i === 0} onClick={() => moveCategory(name, -1)}>▲ Up</button>
+          <button className="chip" disabled={i === orderedCategories.length - 1} onClick={() => moveCategory(name, 1)}>▼ Down</button>
+        </div>
+      ))}
+
       <h2 className="group-title">Frames</h2>
       <div className="row">
         <div className="row-text">
@@ -410,6 +457,7 @@ export function AdminContent(): React.JSX.Element {
                 {t.custom ? ' · imported' : ''}
               </div>
             </div>
+            <button className="chip" onClick={() => setCatFor(t)}>{categoriesOf(t).join(' · ')} ✎</button>
             {t.custom && <button className="chip danger" onClick={() => askDeleteFrame(t)}>Delete</button>}
             <button className={`switch ${t.enabled !== false ? 'on' : ''}`} onClick={() => toggleTemplate(t)} aria-label={`Show ${t.name} to guests`}>
               <span />
@@ -417,6 +465,22 @@ export function AdminContent(): React.JSX.Element {
           </div>
         )
       })}
+
+      {catFor && (
+        <CategoryPicker
+          template={catFor}
+          categories={orderedCategories}
+          onClose={() => setCatFor(null)}
+          onSave={(chosen) => {
+            const target = catFor
+            setCatFor(null)
+            void save(
+              { ...content, templateCategories: { ...content.templateCategories, [target.id]: chosen } },
+              `"${target.name}" is now in: ${chosen.join(', ')}.`
+            )
+          }}
+        />
+      )}
 
       {ask && (
         <Confirm
@@ -433,6 +497,78 @@ export function AdminContent(): React.JSX.Element {
         />
       )}
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Choosing a frame's categories (it can be in several; + makes a new one)
+// ---------------------------------------------------------------------------
+function CategoryPicker(props: {
+  template: TemplateConfig
+  categories: string[]
+  onSave: (categories: string[]) => void
+  onClose: () => void
+}): React.JSX.Element {
+  const [chosen, setChosen] = useState<string[]>(categoriesOf(props.template))
+  const [created, setCreated] = useState<string[]>([]) // categories typed here, not saved yet
+  const [adding, setAdding] = useState(false)
+  const [text, setText] = useState('')
+
+  const all = [...props.categories, ...created.filter((c) => !props.categories.includes(c))]
+
+  // Tap to switch a category on or off. A frame always keeps at least one.
+  const toggle = (name: string): void =>
+    setChosen((prev) => (prev.includes(name) ? (prev.length > 1 ? prev.filter((x) => x !== name) : prev) : [...prev, name]))
+
+  const addNew = (): void => {
+    const name = text.trim().slice(0, 24)
+    if (!name) return
+    const existing = all.find((c) => c.toLowerCase() === name.toLowerCase())
+    const finalName = existing ?? name
+    if (!existing) setCreated((prev) => [...prev, name])
+    setChosen((prev) => (prev.includes(finalName) ? prev : [...prev, finalName]))
+    setText('')
+    setAdding(false)
+  }
+
+  return (
+    <Overlay zIndex={1700}>
+      <div className="confirm" style={{ maxWidth: 1200 }}>
+        <h2>Categories for “{props.template.name}”</h2>
+        <p>Tap to put the frame in a category or take it out. A frame can be in several. Guests see it under each one.</p>
+        <div className="cm-chips" style={{ justifyContent: 'center' }}>
+          {all.map((c) => (
+            <button key={c} className={`chip ${chosen.includes(c) ? 'on' : ''}`} onClick={() => toggle(c)}>
+              {chosen.includes(c) ? '✓ ' : ''}
+              {c}
+            </button>
+          ))}
+          <button className="chip plus" onClick={() => setAdding(true)} aria-label="Add a new category">
+            +
+          </button>
+        </div>
+        {adding && (
+          <div className="row" style={{ background: 'var(--bg)' }}>
+            <div className="row-text">
+              <div className="row-label">New category name</div>
+            </div>
+            <input
+              className="text-input"
+              value={text}
+              maxLength={24}
+              autoFocus
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && addNew()}
+            />
+            <button className="chip" disabled={!text.trim()} onClick={addNew}>Add</button>
+          </div>
+        )}
+        <div className="modal-buttons" style={{ justifyContent: 'center' }}>
+          <Button label="Cancel" variant="secondary" onClick={props.onClose} />
+          <Button label="Save" onClick={() => props.onSave(chosen)} />
+        </div>
+      </div>
+    </Overlay>
   )
 }
 
@@ -557,7 +693,7 @@ function FrameWizard(props: {
             <div className="row">
               <div className="row-text">
                 <div className="row-label">5. Category</div>
-                <div className="row-hint">Frames are grouped by category on the guest screen. Type a new one, or reuse a name like Light.</div>
+                <div className="row-hint">You can add it to more categories afterwards (the ✎ button on the frame).</div>
               </div>
               <input className="text-input" value={category} maxLength={24} onChange={(e) => setCategory(e.target.value)} />
             </div>

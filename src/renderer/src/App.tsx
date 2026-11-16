@@ -23,7 +23,8 @@ import { TemplateSelect } from './screens/TemplateSelect'
 const REQUIRED_API = [
   'cloudShare', 'cloudStatus', 'cloudTest', 'cloudQueue', 'cloudRetry',
   'listPrinters', 'printSheet', 'readSessionFile', 'saveSheetFile',
-  'contentGet', 'contentSet', 'contentPickPng', 'contentStoreFrame', 'contentSaveGuide'
+  'contentGet', 'contentSet', 'contentPickPng', 'contentStoreFrame', 'contentSaveGuide',
+  'appInfo', 'appLog', 'appOpenFolder', 'appRestart', 'appExit', 'appExportSessions'
 ] as const
 
 function missingApi(): string[] {

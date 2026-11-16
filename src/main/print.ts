@@ -8,12 +8,16 @@ import { getSettings } from './settings'
 export async function listPrinters(win: BrowserWindow | null): Promise<PrinterEntry[]> {
   if (!win) return []
   const list = await win.webContents.getPrintersAsync()
-  return list.map((p) => ({
-    name: p.name,
-    displayName: p.displayName || p.name,
-    description: p.description ?? '',
-    isDefault: p.isDefault
-  }))
+  return list.map((p) => {
+    // Newer Electron versions don't say which printer is the default.
+    const extra = p as unknown as { isDefault?: boolean }
+    return {
+      name: p.name,
+      displayName: p.displayName || p.name,
+      description: p.description ?? '',
+      isDefault: extra.isDefault === true
+    }
+  })
 }
 
 function explain(reason: string): string {
@@ -53,7 +57,8 @@ export async function printSheet(req: PrintRequest, win: BrowserWindow | null): 
       }
     }
   } else {
-    target = printers.find((p) => p.isDefault) ?? printers[0]
+    // No printer chosen: the empty device name below makes Windows use its own default.
+    target = printers.find((p) => p.isDefault)
   }
 
   // Put the sheet in a tiny page that is exactly the size of the paper,
