@@ -86,7 +86,6 @@ declare global {
     message: string
   }
 
-  // Things the admin adds: layouts, imported frames, and on/off switches.
   interface CustomLayout {
     id: string // always starts with "custom-"
     name: string
@@ -94,9 +93,17 @@ declare global {
     canvasH: number
     columns: number
     rows: number
-    margin: number
-    gap: number
-    footer: number
+    margin: number // space at the left and right edges
+    columnGap: number // the "middle border": space between photos side by side
+    rowGap: number // space between photos above and below each other
+    header: number // space above the photos
+    footer: number // space below the photos
+    cornerRadius: number // 0 = square photo corners
+    labelText: string // the name written on the strip ('' = nothing)
+    labelFont: string
+    labelSize: number
+    labelBold: boolean
+    labelPosition: 'top' | 'bottom'
   }
 
   interface CustomTemplate {
@@ -117,6 +124,11 @@ declare global {
     templateEnabled: Record<string, boolean> // id -> on/off (missing = its default)
     templateCategories: Record<string, string[]> // id -> every category it appears under (missing = its own)
     categoryOrder: string[] // the order of the category buttons guests see
+    layoutOrder: string[] // the order guests see the layouts in (missing ones come last)
+    stickersEnabled: boolean // false = guests get no Stickers menu
+    stickerCategories: Record<string, string[]> // sticker id -> the categories it is in (missing = none)
+    stickerCategoryList: string[] // every sticker category, in the order guests see them (can include empty ones)
+    stickerCategoryHidden: string[] // sticker categories guests do not see
   }
 
   interface AppInfo {
@@ -224,6 +236,8 @@ declare global {
     appRestart(): Promise<void>
     appExit(): Promise<void>
     appExportSessions(): Promise<{ ok: boolean; message: string }>
+    exportAllSessions(): Promise<{ ok: boolean; message: string }>
+    importSessions(): Promise<{ ok: boolean; message: string }>
   }
 
   interface Window {

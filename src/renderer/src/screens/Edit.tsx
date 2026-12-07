@@ -6,11 +6,12 @@ import { StickerOverlay } from '../components/StickerOverlay'
 import { StripCanvas } from '../components/StripCanvas'
 import { stickerUrl } from '../config/assets'
 import { getLayoutById } from '../config/layouts'
-import { STICKERS } from '../config/stickers'
+import { guestStickerCategories, guestStickers } from '../config/stickers'
 import { getTemplateById } from '../config/templates'
 import { buildPhotoMatrix, FILTERS } from '../render/colorMatrix'
 import { StripAssets } from '../render/drawStrip'
 import { loadFrame, loadPhotos, loadStickers } from '../render/loaders'
+import { getContent } from '../state/content'
 import { useNav } from '../state/nav'
 import { useSession } from '../state/session'
 import { Adjustments } from '../types'
@@ -33,6 +34,7 @@ export function Edit(): React.JSX.Element | null {
   const template = getTemplateById(templateId)
 
   const [tab, setTab] = useState<Tab>('filters')
+  const [stickerCat, setStickerCat] = useState('All')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [bitmaps, setBitmaps] = useState<(ImageBitmap | null)[]>([])
   const [frame, setFrame] = useState<HTMLImageElement | null>(null)
@@ -95,10 +97,19 @@ export function Edit(): React.JSX.Element | null {
   if (!layout || !template) return null
 
   // Fit the preview into the left side of the 1920x1080 design.
-  const previewH = 960
-  const previewW = Math.min(1100, (previewH * layout.canvas.width) / layout.canvas.height)
+  // As big as fits, for any shape (tall strips and landscape layouts).
+  const aspect = layout.canvas.width / layout.canvas.height
+  const previewW = Math.min(1100, 960 * aspect)
+  const previewH = previewW / aspect
   const k = previewW / layout.canvas.width
   const selected = edit.stickers.find((s) => s.id === selectedId) ?? null
+  
+  // The admin can switch the Stickers menu off, and sort the stickers into categories.
+  const content = getContent()
+  const tabs: Tab[] = content.stickersEnabled ? ['filters', 'adjust', 'stickers'] : ['filters', 'adjust']
+  const stickerCats = guestStickerCategories(content)
+  const activeCat = stickerCats.includes(stickerCat) ? stickerCat : 'All'
+  const shownStickers = guestStickers(activeCat, content)
 
   return (
     <div className="screen edit">
@@ -137,7 +148,7 @@ export function Edit(): React.JSX.Element | null {
 
       <div className="edit-panel">
         <div className="tabs">
-          {(['filters', 'adjust', 'stickers'] as Tab[]).map((t) => (
+          {tabs.map((t) => (
             <button key={t} className={`tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
               {t === 'filters' ? 'Filters' : t === 'adjust' ? 'Adjust' : 'Stickers'}
             </button>
@@ -185,7 +196,7 @@ export function Edit(): React.JSX.Element | null {
             </div>
           )}
 
-          {tab === 'stickers' && (
+          {tab === 'stickers' && content.stickersEnabled && (
             <div>
               {selected ? (
                 <div className="chip-row" style={{ marginBottom: 18 }}>
@@ -212,8 +223,17 @@ export function Edit(): React.JSX.Element | null {
                   Tap a sticker to add it. Tap one on the strip to move, resize, or rotate it.
                 </p>
               )}
+              {stickerCats.length > 1 && (
+                <div className="chip-row" style={{ marginBottom: 18 }}>
+                  {['All', ...stickerCats].map((c) => (
+                    <button key={c} className={`chip ${activeCat === c ? 'on' : ''}`} onClick={() => setStickerCat(c)}>
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="sticker-grid">
-                {STICKERS.map((s) => (
+                {shownStickers.map((s) => (
                   <button key={s.id} className="sticker-cell" onClick={() => setSelectedId(session.addSticker(s.id))}>
                     <img src={stickerUrl(s.file)} alt={s.name} draggable={false} />
                   </button>

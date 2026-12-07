@@ -1,3 +1,4 @@
+import { labelFor } from '../config/label'
 import { overlayFor } from '../config/templates'
 import { LayoutConfig, TemplateConfig } from '../types'
 
@@ -9,11 +10,14 @@ type Props = {
 }
 
 // A miniature of a layout using the SAME slot data the final export will use.
-// If the template has PNG artwork, it is drawn over the photos.
+// If the template has PNG artwork, it is drawn over the photos. Otherwise the
+// layout's text is drawn, where and how the layout says.
 export function LayoutPreview({ layout, template, height, photos }: Props): React.JSX.Element {
   const k = height / layout.canvas.height
   const width = layout.canvas.width * k
   const overlay = overlayFor(template, layout.id)
+  const label = template && !overlay ? labelFor(layout, template) : null
+  const radius = Math.max(0, (layout.cornerRadius ?? 14) * k)
 
   return (
     <div className="lp" style={{ width, height, background: template?.backgroundColor ?? '#fff' }}>
@@ -25,7 +29,7 @@ export function LayoutPreview({ layout, template, height, photos }: Props): Reac
             className="lp-slot"
             style={{
               left: s.x * k, top: s.y * k, width: s.width * k, height: s.height * k,
-              background: template?.slotColor ?? '#e6e6e6', borderRadius: 8 * (k * 4 + 0.5),
+              background: template?.slotColor ?? '#e6e6e6', borderRadius: radius,
               color: template?.textColor ?? '#999', fontSize: Math.max(12, 70 * k)
             }}
           >
@@ -36,9 +40,22 @@ export function LayoutPreview({ layout, template, height, photos }: Props): Reac
       {overlay ? (
         <img className="lp-frame" src={overlay} alt="" draggable={false} />
       ) : (
+        label &&
         template && (
-          <div className="lp-footer" style={{ color: template.textColor, fontSize: Math.max(10, 44 * k), bottom: 22 * k }}>
-            {template.footerText}
+          <div
+            className="lp-footer"
+            style={{
+              color: template.textColor,
+              top: label.centerY * k,
+              transform: 'translateY(-50%)',
+              fontFamily: `"${label.family}", "Segoe UI", sans-serif`,
+              fontSize: Math.max(5, label.size * k),
+              fontWeight: label.bold ? 700 : 400,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden'
+            }}
+          >
+            {label.text}
           </div>
         )
       )}

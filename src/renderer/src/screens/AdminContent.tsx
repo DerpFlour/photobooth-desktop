@@ -3,46 +3,14 @@ import { Button } from '../components/Button'
 import { Confirm } from '../components/Confirm'
 import { LayoutPreview } from '../components/LayoutPreview'
 import { Overlay } from '../components/Overlay'
-import { NumberRow } from '../components/SettingRows'
-import { customToLayout, getAllLayouts, isCustomLayoutId, slotProblem } from '../config/layouts'
+import { stickerUrl } from '../config/assets'
+import { getAllLayouts, isCustomLayoutId } from '../config/layouts'
+import { allStickerCategories, STICKERS, stickerCategoriesOf } from '../config/stickers'
 import { categoriesOf, getAllTemplates, getTemplateById, sortCategories } from '../config/templates'
 import { saveContent, useContent } from '../state/content'
+import { useSettings } from '../state/settings'
+import { Draft, LayoutBuilder, newDraft } from './LayoutBuilder'
 import { LayoutConfig, TemplateConfig } from '../types'
-
-// ---------------------------------------------------------------------------
-// Shapes and starting points for new layouts
-// ---------------------------------------------------------------------------
-type Draft = {
-  id?: string
-  name: string
-  canvasW: number
-  canvasH: number
-  columns: number
-  rows: number
-  margin: number
-  gap: number
-  footer: number
-}
-
-const NEW_DRAFT: Draft = { name: 'New layout', canvasW: 1200, canvasH: 1800, columns: 2, rows: 2, margin: 40, gap: 30, footer: 110 }
-
-// Paper shapes at 300 dpi.
-const CANVASES = [
-  { label: 'Strip · 2×6 in', w: 600, h: 1800 },
-  { label: '4×6 in portrait', w: 1200, h: 1800 },
-  { label: '4×6 in landscape', w: 1800, h: 1200 },
-  { label: '5×7 in portrait', w: 1500, h: 2100 },
-  { label: '5×7 in landscape', w: 2100, h: 1500 }
-]
-
-const PRESETS: { label: string; draft: Omit<Draft, 'id'> }[] = [
-  { label: '3-photo strip', draft: { name: '3-Photo Strip', canvasW: 600, canvasH: 1800, columns: 1, rows: 3, margin: 40, gap: 30, footer: 160 } },
-  { label: '2×2 grid', draft: { name: '4-Photo Grid', canvasW: 1200, canvasH: 1800, columns: 2, rows: 2, margin: 40, gap: 30, footer: 110 } },
-  { label: '6 photos (2×3)', draft: { name: '6-Photo Sheet', canvasW: 1200, canvasH: 1800, columns: 2, rows: 3, margin: 40, gap: 30, footer: 110 } },
-  { label: 'Landscape 2×2', draft: { name: 'Landscape Grid', canvasW: 1800, canvasH: 1200, columns: 2, rows: 2, margin: 40, gap: 30, footer: 110 } }
-]
-
-const toCustom = (d: Draft): CustomLayout => ({ ...d, id: d.id ?? 'custom-preview' })
 
 // ---------------------------------------------------------------------------
 // Helpers: the guide picture and the frame check
@@ -154,7 +122,9 @@ type Ask = { title: string; message: string; yes: string; run: () => Promise<voi
 export function AdminContent(): React.JSX.Element {
   const content = useContent() // re-draw whenever the content changes
   const [view, setView] = useState<'list' | 'layout' | 'frame'>('list')
-  const [draft, setDraft] = useState<Draft>(NEW_DRAFT)
+  const { settings } = useSettings()
+  const brand = settings.brandName || 'Click'
+  const [draft, setDraft] = useState<Draft>(() => newDraft(brand))
   const [note, setNote] = useState('')
   const [ask, setAsk] = useState<Ask | null>(null)
   const [catFor, setCatFor] = useState<TemplateConfig | null>(null)
@@ -224,12 +194,13 @@ export function AdminContent(): React.JSX.Element {
         })
         await save(
           {
+            ...content,
             customLayouts: content.customLayouts.filter((x) => x.id !== l.id),
             customTemplates: content.customTemplates.filter((t) => t.layoutId !== l.id),
             layoutEnabled,
             templateEnabled,
             templateCategories,
-            categoryOrder: content.categoryOrder
+            layoutOrder: content.layoutOrder.filter((id) => id !== l.id)
           },
           `Deleted "${l.name}".`
         )
@@ -273,84 +244,111 @@ export function AdminContent(): React.JSX.Element {
     ;[list[i], list[j]] = [list[j], list[i]]
     void save({ ...content, categoryOrder: list }, `“${name}” moved.`)
   }
+  // Delete a frame category. Frames only in it move to "More" (they are not deleted).
+  const askDeleteCategory = (name: string): void =>
+    setAsk({
+      title: `Delete the category "${name}"?`,
+      message: 'The frames are not deleted. A frame that is in no other category moves to "More".',
+      yes: 'Delete',
+      run: async () => {
+        const fallback = name === 'More' ? 'Other' : 'More'
+        const templateCategories = { ...content.templateCategories }
+        templates.forEach((t) => {
+          const cats = categoriesOf(t)
+          if (!cats.includes(name)) return
+          const rest = cats.filter((c) => c !== name)
+          templateCategories[t.id] = rest.length > 0 ? rest : [fallback]
+        })
+        await save(
+          { ...content, templateCategories, categoryOrder: content.categoryOrder.filter((c) => c !== name) },
+          `Deleted the category "${name}".`
+        )
+      }
+    })
+
+  // Move a layout up or down. Guests see the layouts in this order.
+  const moveLayout = (id: string, direction: -1 | 1): void => {
+    const list = layouts.map((l) => l.id)
+    const i = list.indexOf(id)
+    const j = i + direction
+    if (i < 0 || j < 0 || j >= list.length) return
+    ;[list[i], list[j]] = [list[j], list[i]]
+    void save({ ...content, layoutOrder: list })
+  }
+
+  // ----- Sticker categories -----
+  const stickerCats = allStickerCategories(content)
+  const [newStickerCat, setNewStickerCat] = useState('')
+  const [stickerFor, setStickerFor] = useState<(typeof STICKERS)[number] | null>(null)
+
+  const addStickerCategory = (): void => {
+    const name = newStickerCat.trim().slice(0, 24)
+    if (!name) return
+    if (stickerCats.some((c) => c.toLowerCase() === name.toLowerCase())) {
+      setNote(`There is already a sticker category called "${name}".`)
+      return
+    }
+    setNewStickerCat('')
+    void save({ ...content, stickerCategoryList: [...stickerCats, name] }, `Added the sticker category "${name}".`)
+  }
+  const moveStickerCategory = (name: string, direction: -1 | 1): void => {
+    const list = [...stickerCats]
+    const i = list.indexOf(name)
+    const j = i + direction
+    if (i < 0 || j < 0 || j >= list.length) return
+    ;[list[i], list[j]] = [list[j], list[i]]
+    void save({ ...content, stickerCategoryList: list })
+  }
+  const toggleStickerCategoryHidden = (name: string): void => {
+    const hidden = content.stickerCategoryHidden.includes(name)
+    void save({
+      ...content,
+      stickerCategoryList: stickerCats,
+      stickerCategoryHidden: hidden
+        ? content.stickerCategoryHidden.filter((c) => c !== name)
+        : [...content.stickerCategoryHidden, name]
+    })
+  }
+  const askDeleteStickerCategory = (name: string): void =>
+    setAsk({
+      title: `Delete the sticker category "${name}"?`,
+      message: 'The stickers are not deleted. They just leave this category.',
+      yes: 'Delete',
+      run: async () => {
+        const stickerCategories: Record<string, string[]> = {}
+        for (const [id, cats] of Object.entries(content.stickerCategories)) {
+          const rest = cats.filter((c) => c !== name)
+          if (rest.length > 0) stickerCategories[id] = rest
+        }
+        await save(
+          {
+            ...content,
+            stickerCategories,
+            stickerCategoryList: stickerCats.filter((c) => c !== name),
+            stickerCategoryHidden: content.stickerCategoryHidden.filter((c) => c !== name)
+          },
+          `Deleted the sticker category "${name}".`
+        )
+      }
+    })
 
   // ---------------- Layout builder ----------------
   if (view === 'layout') {
-    const custom = toCustom(draft)
-    const problem = slotProblem(custom)
-    const preview = customToLayout(custom)
-    const hasFrames = draft.id ? content.customTemplates.some((t) => t.layoutId === draft.id) : false
-    const isDefaultName = !draft.name || draft.name === 'New layout' || PRESETS.some((p) => p.draft.name === draft.name)
-    const set = (patch: Partial<Draft>): void => setDraft({ ...draft, ...patch })
-
-    const submit = async (): Promise<void> => {
-      const id = draft.id ?? `custom-${Math.random().toString(36).slice(2, 10)}`
-      const entry: CustomLayout = { ...draft, id, name: draft.name.trim() || 'New layout' }
+    const submit = async (entry: CustomLayout): Promise<void> => {
       const next = draft.id
-        ? content.customLayouts.map((l) => (l.id === id ? entry : l))
+        ? content.customLayouts.map((l) => (l.id === entry.id ? entry : l))
         : [...content.customLayouts, entry]
       if (await save({ ...content, customLayouts: next }, `Saved "${entry.name}".`)) setView('list')
     }
-
     return (
-      <div className="cm-split">
-        <div className="cm-form">
-          <h2 className="group-title" style={{ marginTop: 0 }}>{draft.id ? 'Edit layout' : 'New layout'}</h2>
-
-          <div className="row-label" style={{ marginBottom: 8 }}>Start from</div>
-          <div className="cm-chips">
-            {PRESETS.map((p) => (
-              <button
-                key={p.label}
-                className="chip"
-                onClick={() => setDraft({ ...draft, ...p.draft, name: isDefaultName ? p.draft.name : draft.name })}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="row">
-            <div className="row-text"><div className="row-label">Name</div></div>
-            <input className="text-input" value={draft.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} />
-          </div>
-
-          <div className="row-label" style={{ margin: '14px 0 8px' }}>Paper shape</div>
-          <div className="cm-chips">
-            {CANVASES.map((c) => (
-              <button
-                key={c.label}
-                className={`chip ${draft.canvasW === c.w && draft.canvasH === c.h ? 'on' : ''}`}
-                onClick={() => set({ canvasW: c.w, canvasH: c.h })}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-
-          <NumberRow label="Photos across" value={draft.columns} min={1} max={4} step={1} onChange={(v) => set({ columns: v })} />
-          <NumberRow label="Photos down" value={draft.rows} min={1} max={6} step={1} onChange={(v) => set({ rows: v })} />
-          <NumberRow label="Outer border" value={draft.margin} min={0} max={120} step={10} unit=" px" onChange={(v) => set({ margin: v })} />
-          <NumberRow label="Space between photos" value={draft.gap} min={0} max={80} step={10} unit=" px" onChange={(v) => set({ gap: v })} />
-          <NumberRow label="Space for the name at the bottom" value={draft.footer} min={0} max={300} step={10} unit=" px" onChange={(v) => set({ footer: v })} />
-
-          {hasFrames && <div className="warn">Frames you imported for this layout may no longer line up with the new photo windows.</div>}
-          {problem && <div className="warn">{problem}</div>}
-          {note && <div className="notice">{note}</div>}
-
-          <div className="admin-actions">
-            <Button label="Cancel" variant="secondary" onClick={() => { setNote(''); setView('list') }} />
-            <Button label="Save layout" disabled={!!problem} onClick={submit} />
-          </div>
-        </div>
-
-        <div className="cm-preview">
-          <LayoutPreview layout={preview} template={sample} height={Math.min(560, Math.floor(620 / (preview.canvas.width / preview.canvas.height)))} />
-          <div className="row-hint" style={{ fontSize: 24 }}>
-            {preview.photoCount} photos · each {preview.slots[0].width}×{preview.slots[0].height} px · paper {preview.canvas.width}×{preview.canvas.height} px
-          </div>
-        </div>
-      </div>
+      <LayoutBuilder
+        draft={draft}
+        setDraft={setDraft}
+        content={content}
+        note={note}
+        onSave={submit}
+        onCancel={() => { setNote(''); setView('list') }}
+      />
     )
   }
 
@@ -383,7 +381,10 @@ export function AdminContent(): React.JSX.Element {
           <div className="row-label">Build a new layout</div>
           <div className="row-hint">Choose the paper shape and how many photos, with a live preview</div>
         </div>
-        <button className="chip" onClick={() => { setNote(''); setDraft(NEW_DRAFT); setView('layout') }}>New layout</button>
+        <button className="chip" onClick={() => { setNote(''); setDraft(newDraft(brand)); setView('layout') }}>New layout</button>
+      </div>
+      <div className="row-hint" style={{ margin: '4px 0 10px', fontSize: 24 }}>
+        Guests see the layouts in the order below. Use Up and Down to change it.
       </div>
       {layouts.map((l) => (
         <div className="row" key={l.id}>
@@ -396,6 +397,8 @@ export function AdminContent(): React.JSX.Element {
               {l.photoCount} photos · {l.canvas.width}×{l.canvas.height} px{isCustomLayoutId(l.id) ? ' · custom' : ' · built in'}
             </div>
           </div>
+          <button className="chip" disabled={layouts[0]?.id === l.id} onClick={() => moveLayout(l.id, -1)}>▲ Up</button>
+          <button className="chip" disabled={layouts[layouts.length - 1]?.id === l.id} onClick={() => moveLayout(l.id, 1)}>▼ Down</button>
           <button className="chip" onClick={() => saveGuide(l)}>Guide image</button>
           {isCustomLayoutId(l.id) && (
             <>
@@ -432,6 +435,7 @@ export function AdminContent(): React.JSX.Element {
           </div>
           <button className="chip" disabled={i === 0} onClick={() => moveCategory(name, -1)}>▲ Up</button>
           <button className="chip" disabled={i === orderedCategories.length - 1} onClick={() => moveCategory(name, 1)}>▼ Down</button>
+          <button className="chip danger" onClick={() => askDeleteCategory(name)}>Delete</button>
         </div>
       ))}
 
@@ -466,9 +470,116 @@ export function AdminContent(): React.JSX.Element {
         )
       })}
 
+      <h2 className="group-title">Stickers</h2>
+      <div className="row">
+        <div className="row-text">
+          <div className="row-label">Show the Stickers menu to guests</div>
+          <div className="row-hint">Switch off to skip stickers when it is busy. Guests then only get Filters and Adjust.</div>
+        </div>
+        <button
+          className={`switch ${content.stickersEnabled ? 'on' : ''}`}
+          onClick={() => void save({ ...content, stickersEnabled: !content.stickersEnabled })}
+          aria-label="Show the Stickers menu to guests"
+        >
+          <span />
+        </button>
+      </div>
+
+      <div className="row-label" style={{ margin: '18px 0 6px' }}>Sticker categories</div>
+      <div className="row-hint" style={{ marginBottom: 10, fontSize: 24 }}>
+        Guests see these as buttons in the Stickers menu (when there are two or more). Hide one to keep it from guests, or delete the ones you do not use.
+      </div>
+      {stickerCats.length === 0 && <div className="row-hint" style={{ fontSize: 24 }}>No categories yet. Add one below.</div>}
+      {stickerCats.map((name, i) => {
+        const hidden = content.stickerCategoryHidden.includes(name)
+        const count = STICKERS.filter((s) => stickerCategoriesOf(s.id, content).includes(name)).length
+        return (
+          <div className="row" key={name}>
+            <div className="cm-rank">{i + 1}</div>
+            <div className="row-text">
+              <div className="row-label">{name}</div>
+              <div className="row-hint">
+                {count} {count === 1 ? 'sticker' : 'stickers'}
+                {count === 0 ? ' · not used' : ''}
+                {hidden ? ' · hidden from guests' : ''}
+              </div>
+            </div>
+            <button className="chip" disabled={i === 0} onClick={() => moveStickerCategory(name, -1)}>▲ Up</button>
+            <button className="chip" disabled={i === stickerCats.length - 1} onClick={() => moveStickerCategory(name, 1)}>▼ Down</button>
+            <button className="chip danger" onClick={() => askDeleteStickerCategory(name)}>Delete</button>
+            <button
+              className={`switch ${hidden ? '' : 'on'}`}
+              onClick={() => toggleStickerCategoryHidden(name)}
+              aria-label={`Show ${name} to guests`}
+            >
+              <span />
+            </button>
+          </div>
+        )
+      })}
+      <div className="row">
+        <div className="row-text">
+          <div className="row-label">New sticker category</div>
+        </div>
+        <input
+          className="text-input"
+          value={newStickerCat}
+          maxLength={24}
+          onChange={(e) => setNewStickerCat(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && addStickerCategory()}
+        />
+        <button className="chip" disabled={!newStickerCat.trim()} onClick={addStickerCategory}>Add</button>
+      </div>
+
+      <div className="row-label" style={{ margin: '18px 0 6px' }}>Put stickers in categories</div>
+      {STICKERS.map((st) => {
+        const cats = stickerCategoriesOf(st.id, content)
+        return (
+          <div className="row" key={st.id}>
+            <div className="cm-thumb">
+              <img src={stickerUrl(st.file)} alt={st.name} style={{ height: 90, width: 90, objectFit: 'contain' }} draggable={false} />
+            </div>
+            <div className="row-text">
+              <div className="row-label">{st.name}</div>
+            </div>
+            <button className="chip" onClick={() => setStickerFor(st)}>
+              {cats.length > 0 ? cats.join(' · ') : 'No category'} ✎
+            </button>
+          </div>
+        )
+      })}
+
+      {stickerFor && (
+        <CategoryPicker
+          name={stickerFor.name}
+          noun="sticker"
+          initial={stickerCategoriesOf(stickerFor.id, content)}
+          allowNone
+          categories={stickerCats}
+          onClose={() => setStickerFor(null)}
+          onSave={(chosen) => {
+            const target = stickerFor
+            setStickerFor(null)
+            const stickerCategories = { ...content.stickerCategories }
+            if (chosen.length > 0) stickerCategories[target.id] = chosen
+            else delete stickerCategories[target.id]
+            void save(
+              {
+                ...content,
+                stickerCategories,
+                stickerCategoryList: [...stickerCats, ...chosen.filter((c) => !stickerCats.includes(c))]
+              },
+              chosen.length > 0 ? `"${target.name}" is now in: ${chosen.join(', ')}.` : `"${target.name}" is in no category.`
+            )
+          }}
+        />
+      )}
+
       {catFor && (
         <CategoryPicker
-          template={catFor}
+          name={catFor.name}
+          noun="frame"
+          initial={categoriesOf(catFor)}
           categories={orderedCategories}
           onClose={() => setCatFor(null)}
           onSave={(chosen) => {
@@ -504,12 +615,15 @@ export function AdminContent(): React.JSX.Element {
 // Choosing a frame's categories (it can be in several; + makes a new one)
 // ---------------------------------------------------------------------------
 function CategoryPicker(props: {
-  template: TemplateConfig
+  name: string
+  noun: 'frame' | 'sticker'
+  initial: string[]
+  allowNone?: boolean // a sticker may be in no category; a frame always keeps one
   categories: string[]
   onSave: (categories: string[]) => void
   onClose: () => void
 }): React.JSX.Element {
-  const [chosen, setChosen] = useState<string[]>(categoriesOf(props.template))
+  const [chosen, setChosen] = useState<string[]>(props.initial)
   const [created, setCreated] = useState<string[]>([]) // categories typed here, not saved yet
   const [adding, setAdding] = useState(false)
   const [text, setText] = useState('')
@@ -518,7 +632,9 @@ function CategoryPicker(props: {
 
   // Tap to switch a category on or off. A frame always keeps at least one.
   const toggle = (name: string): void =>
-    setChosen((prev) => (prev.includes(name) ? (prev.length > 1 ? prev.filter((x) => x !== name) : prev) : [...prev, name]))
+    setChosen((prev) =>
+      prev.includes(name) ? (prev.length > 1 || props.allowNone ? prev.filter((x) => x !== name) : prev) : [...prev, name]
+    )
 
   const addNew = (): void => {
     const name = text.trim().slice(0, 24)
@@ -534,8 +650,8 @@ function CategoryPicker(props: {
   return (
     <Overlay zIndex={1700}>
       <div className="confirm" style={{ maxWidth: 1200 }}>
-        <h2>Categories for “{props.template.name}”</h2>
-        <p>Tap to put the frame in a category or take it out. A frame can be in several. Guests see it under each one.</p>
+        <h2>Categories for “{props.name}”</h2>
+        <p>Tap to put the {props.noun} in a category or take it out. A {props.noun} can be in several. Guests see it under each one.</p>
         <div className="cm-chips" style={{ justifyContent: 'center' }}>
           {all.map((c) => (
             <button key={c} className={`chip ${chosen.includes(c) ? 'on' : ''}`} onClick={() => toggle(c)}>

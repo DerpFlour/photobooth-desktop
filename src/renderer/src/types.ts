@@ -10,6 +10,10 @@ export type LayoutConfig = {
   slots: PhotoSlot[]
   output: { width: number; height: number } // final exported pixel size
   enabled: boolean
+  header?: number // empty space above the photos (canvas pixels)
+  footer?: number // empty space below the photos
+  cornerRadius?: number // 0 = square photo corners
+  label?: { text: string; family: string; size: number; bold: boolean; position: 'top' | 'bottom' }
 }
 
 // A frame/template. `overlays` maps a layout id to a transparent PNG file

@@ -176,6 +176,16 @@ function AdminPanel(): React.JSX.Element {
     setNotice(settings.autoPrune ? `Cleanup removed ${n} session(s).` : 'Automatic cleanup is turned off in Settings.')
     await refresh()
   }
+  // Move sessions to or from another computer.
+  const exportAll = async (): Promise<void> => {
+    const r = await window.api.exportAllSessions()
+    setNotice(r.message)
+  }
+  const importSome = async (): Promise<void> => {
+    const r = await window.api.importSessions()
+    setNotice(r.message)
+    await refresh()
+  }
 
   // Changing the PIN: enter it twice.
   const onNewPin = (pin: string): void => {
@@ -256,6 +266,8 @@ function AdminPanel(): React.JSX.Element {
               <button className="chip" onClick={runCleanup}>Run cleanup now</button>
               <button className="chip" onClick={refresh}>Refresh</button>
               <button className="chip" onClick={() => window.api.openSessionsFolder()}>Open sessions folder</button>
+              <button className="chip" onClick={exportAll}>Export sessions</button>
+              <button className="chip" onClick={importSome}>Import sessions</button>
               <button className="chip danger" onClick={askDeleteAll}>Delete all sessions</button>
             </div>
             {notice && <div className="notice">{notice}</div>}

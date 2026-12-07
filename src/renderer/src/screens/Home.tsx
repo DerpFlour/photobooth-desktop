@@ -71,7 +71,7 @@ export function Home(): React.JSX.Element {
 
   // Long names get a smaller logo so they always fit between the side strips.
   const name = settings.brandName || 'Click'
-  const logoSize = Math.max(90, Math.min(230, Math.floor(1000 / (name.length * 0.62))))
+  const logoSize = Math.max(90, Math.min(230, Math.floor(1400 / (name.length * 0.62))))
 
   return (
     <div className="screen home">

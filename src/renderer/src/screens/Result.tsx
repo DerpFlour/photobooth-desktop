@@ -277,25 +277,12 @@ export function Result(): React.JSX.Element | null {
 
           {printMsg && <div className={`print-msg ${printMsg.ok ? 'ok' : 'bad'}`}>{printMsg.text}</div>}
 
-          <div className="result-meta">
-            {limit > 0 && settings.printEnabled && !limitReached && `${limit - printedCount} print${limit - printedCount === 1 ? '' : 's'} left`}
-            {limit > 0 && settings.printEnabled && !limitReached && <br />}
-            {record.width} × {record.height} px · {(record.bytes / 1024).toFixed(0)} KB · {state.ms} ms
-            <br />✓ Saved on this computer
-            {clipNote && (
-              <>
-                <br />
-                {clipNote}
-              </>
-            )}
-          </div>
+          {clipNote && <div className="result-meta">{clipNote}</div>}
         </div>
       </div>
 
       <div className="footer">
         <Button label="Back" variant="secondary" onClick={() => nav.go({ name: 'edit' })} />
-        {/* TEST AID: opens Windows Explorer with the saved file selected */}
-        <Button label="Show file (test)" variant="secondary" onClick={() => window.api.showInFolder(record.stripPath)} />
         {settings.printEnabled && (
           <Button label={printLabel} disabled={printing || limitReached} onClick={doPrint} />
         )}

@@ -1,3 +1,4 @@
+import { getContent } from '../state/content'
 import { StickerDef } from '../types'
 
 // Stickers are drawn this many canvas units wide (at scale 1).
@@ -20,3 +21,37 @@ export const STICKERS: StickerDef[] = [
 ]
 
 export const getStickerById = (id: string): StickerDef | undefined => STICKERS.find((s) => s.id === id)
+
+
+
+// ---------------------------------------------------------------------------
+// Sticker categories (set by the admin)
+// ---------------------------------------------------------------------------
+
+// The categories a sticker is in (none = it only shows under "All").
+export const stickerCategoriesOf = (id: string, content: ContentFile = getContent()): string[] =>
+  content.stickerCategories[id] ?? []
+
+// Every sticker category, in the admin's order. Includes empty and hidden ones.
+export function allStickerCategories(content: ContentFile = getContent()): string[] {
+  const used = Object.values(content.stickerCategories).flat()
+  return Array.from(new Set([...content.stickerCategoryList, ...used]))
+}
+
+// The category buttons a guest sees: not hidden, and with at least one sticker.
+export function guestStickerCategories(content: ContentFile = getContent()): string[] {
+  return allStickerCategories(content).filter(
+    (c) => !content.stickerCategoryHidden.includes(c) && STICKERS.some((s) => stickerCategoriesOf(s.id, content).includes(c))
+  )
+}
+
+// The stickers a guest sees under a category ('All' = every sticker that is not
+// only in hidden categories).
+export function guestStickers(category: string, content: ContentFile = getContent()): StickerDef[] {
+  const hidden = content.stickerCategoryHidden
+  return STICKERS.filter((s) => {
+    const cats = stickerCategoriesOf(s.id, content)
+    if (category !== 'All') return cats.includes(category) && !hidden.includes(category)
+    return cats.length === 0 || cats.some((c) => !hidden.includes(c))
+  })
+}

@@ -131,6 +131,10 @@ export async function renderClipGif(o: {
 
   const frames: Composite[] = []
   const delay = Math.max(20, Math.round(1000 / fps))
+    // "width" is sized for a tall 2x6 strip. A landscape layout gets more pixels
+  // across, so it is just as sharp (about the same number of pixels in total).
+  const aspect = layout.canvas.width / layout.canvas.height
+  const pixelWidth = aspect > 1 ? Math.round(width * Math.sqrt(3 * aspect)) : width
   const total = longest + 1 // the footage, plus the finished strip
 
   // Frame t of the clip shows footage frame t in EVERY window at once.
@@ -145,7 +149,7 @@ export async function renderClipGif(o: {
         return bitmap
       })
     )
-    drawStrip(canvas, { layout, template, edit, assets: { ...finalAssets, photos }, pixelWidth: width, useCache: false })
+    drawStrip(canvas, { layout, template, edit, assets: { ...finalAssets, photos }, pixelWidth, useCache: false })
     frames.push({ data: read(), delay })
     opened.forEach((b) => b.close())
     onProgress?.('Creating your behind-the-scenes clip…', t + 1, total)
@@ -153,9 +157,8 @@ export async function renderClipGif(o: {
   }
 
   // The last frame: the finished strip, held for a moment.
-  drawStrip(canvas, { layout, template, edit, assets: finalAssets, pixelWidth: width, useCache: false })
+  drawStrip(canvas, { layout, template, edit, assets: finalAssets, pixelWidth, useCache: false })
   frames.push({ data: read(), delay: Math.max(100, Math.round(holdMs)) })
-  onProgress?.('Creating your behind-the-scenes clip…', total, total)
 
   // Encode. If the file is bigger than allowed, drop frames and try again.
   let best: Uint8Array | null = null

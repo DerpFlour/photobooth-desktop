@@ -52,9 +52,18 @@ export function Gallery(): React.JSX.Element {
 
       {open && (
         <Overlay onClick={() => setOpen(null)}>
+          {/* The strip and the clip are shown at the same size */}
           <div className="detail-row">
-            <img src={fileUrl(open.stripPath, open.createdAt)} alt="" />
-            {open.gifPath && <img src={fileUrl(open.gifPath, open.createdAt)} alt="" />}
+            {(() => {
+              const k = Math.min(880 / open.width, 620 / open.height)
+              const box = { width: Math.round(open.width * k), height: Math.round(open.height * k) }
+              return (
+                <>
+                  <img src={fileUrl(open.stripPath, open.createdAt)} style={box} alt="" />
+                  {open.gifPath && <img src={fileUrl(open.gifPath, open.createdAt)} style={box} alt="" />}
+                </>
+              )
+            })()}
           </div>
           <div className="modal-buttons" onClick={(e) => e.stopPropagation()}>
             <Button label="Close" onClick={() => setOpen(null)} />

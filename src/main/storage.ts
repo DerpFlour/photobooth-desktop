@@ -105,6 +105,13 @@ export const listSessions = (limit: number): SessionRecord[] => records.slice(0,
 
 export const getSession = (id: string): SessionRecord | undefined => records.find((r) => r.id === id)
 
+export const allSessions = (): SessionRecord[] => records
+
+// Adds sessions that were imported from another computer.
+export function addSessions(list: SessionRecord[]): void {
+  records = [...list, ...records].sort((a, b) => b.createdAt - a.createdAt)
+  persist()
+}
 // Updates a session's online-sharing information and saves it.
 export function setCloud(id: string, cloud: CloudInfo | undefined): void {
   const record = records.find((r) => r.id === id)

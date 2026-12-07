@@ -34,6 +34,7 @@ import {
   storageSummary
 } from './storage'
 import { appInfo, applyRuntimeSettings, exportSessions, openFolder } from './system'
+import { exportForTransfer, importFromFolder } from './transfer'
 
 // The installed app and "npm run dev" use the SAME data folder, so your photos,
 // settings and frames are there whichever way you start the booth.
@@ -325,6 +326,8 @@ if (!app.requestSingleInstanceLock()) {
       app.quit()
     })
     ipcMain.handle('app:exportSessions', () => exportSessions(win))
+    ipcMain.handle('sessions:exportAll', () => exportForTransfer(win))
+    ipcMain.handle('sessions:import', () => importFromFolder(win))
 
     createWindow()
     app.on('activate', () => {

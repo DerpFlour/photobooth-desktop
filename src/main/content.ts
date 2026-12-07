@@ -5,7 +5,7 @@ import { basename, dirname, join } from 'node:path'
 import { framesDir } from './storage'
 
 // Layouts that ship with the app (custom templates may point at these).
-const BUILT_IN_LAYOUT_IDS = ['strip-4', 'grid-8']
+const BUILT_IN_LAYOUT_IDS = ['strip-4', 'grid-8', 'collage-4r']
 
 const userRoot = (): string => app.getPath('userData')
 const contentPath = (): string => join(userRoot(), 'data', 'content.json')
@@ -15,7 +15,12 @@ const empty = (): ContentFile => ({
   layoutEnabled: {},
   templateEnabled: {},
   templateCategories: {},
-  categoryOrder: []
+  categoryOrder: [],
+  layoutOrder: [],
+  stickersEnabled: true,
+  stickerCategories: {},
+  stickerCategoryList: [],
+  stickerCategoryHidden: []
 })
 
 let current: ContentFile = empty()
@@ -48,6 +53,18 @@ function strings(v: unknown, maxItems: number, maxLen: number): string[] {
   return cleaned.filter((x, i) => cleaned.indexOf(x) === i).slice(0, maxItems)
 }
 
+// id -> the categories a sticker is in (a sticker may be in none).
+function stickerLists(v: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  if (v && typeof v === 'object') {
+    for (const [key, value] of Object.entries(v)) {
+      const list = strings(value, 8, 24)
+      if (list.length > 0 && key.length <= 64) out[key] = list
+    }
+  }
+  return out
+}
+
 // id -> the categories a frame appears under. Also understands the older
 // one-category-per-frame setting, so nothing you chose before is lost.
 function categoryLists(r: Record<string, unknown>): Record<string, string[]> {
@@ -78,6 +95,7 @@ function sanitize(raw: unknown): ContentFile {
     const l = item as Record<string, unknown>
     const id = typeof l.id === 'string' && /^custom-[a-z0-9]{4,16}$/.test(l.id) ? l.id : null
     if (!id || customLayouts.some((x) => x.id === id)) continue
+    const margin = num(l.margin, 0, 150, 40)
     customLayouts.push({
       id,
       name: text(l.name, 40, 'New layout'),
@@ -85,9 +103,18 @@ function sanitize(raw: unknown): ContentFile {
       canvasH: num(l.canvasH, 300, 3000, 1800),
       columns: num(l.columns, 1, 4, 1),
       rows: num(l.rows, 1, 6, 3),
-      margin: num(l.margin, 0, 120, 40),
-      gap: num(l.gap, 0, 80, 30),
-      footer: num(l.footer, 0, 300, 110)
+      margin,
+      // Older layouts had one "gap" for both directions: copy it to both.
+      columnGap: num(l.columnGap ?? l.gap, 0, 200, 30),
+      rowGap: num(l.rowGap ?? l.gap, 0, 120, 30),
+      header: num(l.header ?? l.margin, 0, 300, margin),
+      footer: num(l.footer, 0, 300, 110),
+      cornerRadius: num(l.cornerRadius, 0, 60, 14),
+      labelText: typeof l.labelText === 'string' ? l.labelText.slice(0, 40) : 'click',
+      labelFont: typeof l.labelFont === 'string' && /^[A-Za-z0-9 ]{1,40}$/.test(l.labelFont) ? l.labelFont : 'Segoe UI',
+      labelSize: num(l.labelSize, 12, 240, 44),
+      labelBold: typeof l.labelBold === 'boolean' ? l.labelBold : true,
+      labelPosition: l.labelPosition === 'top' ? 'top' : 'bottom'
     })
   }
 
@@ -118,7 +145,12 @@ function sanitize(raw: unknown): ContentFile {
     layoutEnabled: flags(r.layoutEnabled),
     templateEnabled: flags(r.templateEnabled),
     templateCategories: categoryLists(r),
-    categoryOrder: strings(r.categoryOrder, 40, 24)
+    categoryOrder: strings(r.categoryOrder, 40, 24),
+    layoutOrder: strings(r.layoutOrder, 60, 64),
+    stickersEnabled: typeof r.stickersEnabled === 'boolean' ? r.stickersEnabled : true,
+    stickerCategories: stickerLists(r.stickerCategories),
+    stickerCategoryList: strings(r.stickerCategoryList, 40, 24),
+    stickerCategoryHidden: strings(r.stickerCategoryHidden, 40, 24)
   }
 }
 

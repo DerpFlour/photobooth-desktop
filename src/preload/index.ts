@@ -36,7 +36,9 @@ const api: PhotoboothApi = {
   appOpenFolder: (kind) => ipcRenderer.invoke('app:openFolder', kind),
   appRestart: () => ipcRenderer.invoke('app:restart'),
   appExit: () => ipcRenderer.invoke('app:exit'),
-  appExportSessions: () => ipcRenderer.invoke('app:exportSessions')
+  appExportSessions: () => ipcRenderer.invoke('app:exportSessions'),
+  exportAllSessions: () => ipcRenderer.invoke('sessions:exportAll'),
+  importSessions: () => ipcRenderer.invoke('sessions:import')
 }
 
 contextBridge.exposeInMainWorld('api', api)

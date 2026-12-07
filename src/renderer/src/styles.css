@@ -395,8 +395,7 @@ input { user-select: text; -webkit-user-select: text; }
   color: var(--primary-dark); white-space: nowrap;
 }
 .brand-rule { width: 96px; height: 4px; border-radius: 4px; margin: 34px 0 32px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
-.brand-instructions { margin: 0 0 60px; max-width: 820px; font-size: 38px; line-height: 1.45; font-weight: 400; color: var(--muted); }
-.hero-btn {
+.brand-instructions { margin: 0 0 40px; max-width: 1000px; font-family: 'Yipes', system-ui, sans-serif; font-size: 46px; line-height: 1.45; font-weight: 400; color: var(--muted); }.hero-btn {
   padding: 38px 120px; border-radius: 999px; font-size: 58px; font-weight: 600; color: #fff;
   background: linear-gradient(135deg, var(--primary), var(--primary-2));
   box-shadow: 0 20px 44px rgba(37, 99, 201, 0.28); transition: transform 0.12s, box-shadow 0.12s;
@@ -539,3 +538,7 @@ input { user-select: text; -webkit-user-select: text; }
   display: flex; align-items: center; justify-content: center;
 }
 .chip.plus { font-size: 36px; line-height: 1; padding: 8px 32px; }
+
+/* ---------- layout builder sections ---------- */
+.cm-group { margin: 26px 0 8px; font-size: 34px; font-weight: 900; color: var(--primary-dark); }
+.cm-chips .chip { white-space: nowrap; }
