@@ -38,7 +38,8 @@ const api: PhotoboothApi = {
   appExit: () => ipcRenderer.invoke('app:exit'),
   appExportSessions: () => ipcRenderer.invoke('app:exportSessions'),
   exportAllSessions: () => ipcRenderer.invoke('sessions:exportAll'),
-  importSessions: () => ipcRenderer.invoke('sessions:import')
+  listFonts: () => ipcRenderer.invoke('fonts:list'),
+  importSessions: (uploadOnline: boolean) => ipcRenderer.invoke('sessions:import', uploadOnline)
 }
 
 contextBridge.exposeInMainWorld('api', api)

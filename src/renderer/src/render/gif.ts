@@ -104,6 +104,14 @@ async function encode(
   return gif.bytes()
 }
 
+// "width" is sized for a tall 2x6 strip. A landscape layout gets more pixels
+// across, so it is just as sharp (about the same number of pixels in total).
+// The camera footage is recorded at this same size (see Capture.tsx).
+export function clipPixelWidth(layout: LayoutConfig, width: number): number {
+  const aspect = layout.canvas.width / layout.canvas.height
+  return aspect > 1 ? Math.round(width * Math.sqrt(3 * aspect)) : width
+}
+
 // Builds the animated strip: the finished strip's frame, filter and stickers,
 // with EVERY photo window playing its own footage at the same time, ending on
 // a pause with the finished photos. It reuses drawStrip(), the same drawing
@@ -131,10 +139,7 @@ export async function renderClipGif(o: {
 
   const frames: Composite[] = []
   const delay = Math.max(20, Math.round(1000 / fps))
-    // "width" is sized for a tall 2x6 strip. A landscape layout gets more pixels
-  // across, so it is just as sharp (about the same number of pixels in total).
-  const aspect = layout.canvas.width / layout.canvas.height
-  const pixelWidth = aspect > 1 ? Math.round(width * Math.sqrt(3 * aspect)) : width
+  const pixelWidth = clipPixelWidth(layout, width)
   const total = longest + 1 // the footage, plus the finished strip
 
   // Frame t of the clip shows footage frame t in EVERY window at once.

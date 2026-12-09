@@ -307,6 +307,21 @@ export function drawStrip(
     ctx.restore()
   })
 
+  // 2b. A colored border around each photo (drawn just inside the photo's edge)
+  const borderWidth = layout.photoBorderWidth ?? 0
+  if (borderWidth > 0) {
+    ctx.strokeStyle = layout.photoBorderColor ?? '#ffffff'
+    ctx.lineWidth = borderWidth * 2 // the outer half is cut off by the clip below
+    for (const s of layout.slots) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.roundRect(s.x, s.y, s.width, s.height, radius)
+      ctx.clip()
+      ctx.stroke()
+      ctx.restore()
+    }
+  }
+  
   // 3. Stickers UNDER the frame artwork (visible through the windows)
   drawStickers(ctx, edit.stickers.filter((s) => !s.aboveFrame), assets.stickers)
 
@@ -316,7 +331,7 @@ export function drawStrip(
   } else {
     const label = labelFor(layout, template)
     if (label) {
-      ctx.fillStyle = template.textColor
+      ctx.fillStyle = label.color ?? template.textColor
       ctx.font = fontCss(label)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'

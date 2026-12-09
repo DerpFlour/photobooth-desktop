@@ -55,8 +55,7 @@ export function saveSession(input: SessionSaveInput): SessionRecord {
 
   const stripName = `strip.${input.ext === 'png' ? 'png' : 'jpg'}`
   writeFileSync(join(dir, stripName), Buffer.from(input.strip))
-  writeFileSync(join(dir, 'thumb.jpg'), Buffer.from(input.thumb))
-  let total = input.strip.byteLength + input.thumb.byteLength
+  let total = input.strip.byteLength
 
   const hasGif = !!input.gif && input.gif.byteLength > 0
   if (hasGif && input.gif) {
@@ -69,7 +68,7 @@ export function saveSession(input: SessionSaveInput): SessionRecord {
   })
 
   // Make sure everything we are about to promise really is on disk.
-  for (const name of [stripName, 'thumb.jpg', ...(hasGif ? ['clip.gif'] : [])]) {
+  for (const name of [stripName, ...(hasGif ? ['clip.gif'] : [])]) {
     if (!existsSync(join(dir, name))) throw new Error(`Saving failed: ${name} was not written to disk.`)
   }
 
@@ -79,7 +78,6 @@ export function saveSession(input: SessionSaveInput): SessionRecord {
     layoutId: input.layoutId,
     templateId: input.templateId,
     stripPath: `sessions/${input.id}/${stripName}`,
-    thumbPath: `sessions/${input.id}/thumb.jpg`,
     gifPath: hasGif ? `sessions/${input.id}/clip.gif` : undefined,
     width: input.width,
     height: input.height,
@@ -107,9 +105,17 @@ export const getSession = (id: string): SessionRecord | undefined => records.fin
 
 export const allSessions = (): SessionRecord[] => records
 
-// Adds sessions that were imported from another computer.
+// A session that is already in the list (its files were lost) is replaced and
+// keeps its online link; its pictures are simply uploaded again.
 export function addSessions(list: SessionRecord[]): void {
-  records = [...list, ...records].sort((a, b) => b.createdAt - a.createdAt)
+  const ids = new Set(list.map((r) => r.id))
+  const merged = list.map((r) => {
+    const previous = records.find((p) => p.id === r.id)?.cloud
+    return previous
+      ? { ...r, cloud: { ...previous, status: 'pending' as const, rev: previous.rev + 1, attempts: 0, error: undefined, nextTry: undefined } }
+      : r
+  })
+  records = [...merged, ...records.filter((r) => !ids.has(r.id))].sort((a, b) => b.createdAt - a.createdAt)
   persist()
 }
 // Updates a session's online-sharing information and saves it.
@@ -231,10 +237,9 @@ export function reconcileStorage(): void {
     return keep
   })
   for (const r of records) {
-    if (!has(r.thumbPath)) {
-      console.warn('[storage] thumbnail missing, using the strip instead:', r.id)
-      r.thumbPath = r.stripPath
-    }
+    // Small thumbnails are no longer used: the strip itself is shown. Remove old ones.
+    delete r.thumbPath
+    rmSync(join(root, 'sessions', r.id, 'thumb.jpg'), { force: true })
     if (r.gifPath && !has(r.gifPath)) {
       console.warn('[storage] clip file missing, forgetting it:', r.id)
       r.gifPath = undefined

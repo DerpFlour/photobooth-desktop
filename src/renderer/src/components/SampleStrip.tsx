@@ -40,7 +40,7 @@ export function SampleStrip({ variant, name }: { variant: StripVariant; name: st
 export function RecentStrip({ record }: { record: SessionRecord }): React.JSX.Element {
   return (
     <div className="strip-card photo">
-      <img src={fileUrl(record.thumbPath, record.createdAt)} alt="" draggable={false} />
+      <img src={fileUrl(record.stripPath, record.createdAt)} alt="" draggable={false} />
     </div>
   )
 }

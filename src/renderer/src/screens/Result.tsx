@@ -4,7 +4,7 @@ import { QrCode } from '../components/QrCode'
 import { fileUrl } from '../config/assets'
 import { getLayoutById } from '../config/layouts'
 import { getTemplateById } from '../config/templates'
-import { canvasToBlob, drawStrip, makeThumbnail } from '../render/drawStrip'
+import { canvasToBlob, drawStrip } from '../render/drawStrip'
 import { renderClipGif } from '../render/gif'
 import { loadFrame, loadPhotos, loadStickers } from '../render/loaders'
 import { countPrint, printSession, printsUsed } from '../render/printing'
@@ -84,7 +84,6 @@ export function Result(): React.JSX.Element | null {
         })
         const isPng = settings.exportFormat === 'png'
         const strip = await canvasToBlob(canvas, isPng ? 'image/png' : 'image/jpeg', settings.exportQuality / 100)
-        const thumb = await makeThumbnail(canvas)
         const originals = settings.keepOriginalPhotos
           ? await Promise.all(photos.filter((p) => p !== null).map((p) => p.blob.arrayBuffer()))
           : []
@@ -121,7 +120,6 @@ export function Result(): React.JSX.Element | null {
           photoCount: layout.photoCount,
           ext: isPng ? 'png' : 'jpg',
           strip: await strip.arrayBuffer(),
-          thumb: await thumb.arrayBuffer(),
           gif,
           originals
         })

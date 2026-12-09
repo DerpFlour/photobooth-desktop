@@ -34,6 +34,7 @@ import {
   storageSummary
 } from './storage'
 import { appInfo, applyRuntimeSettings, exportSessions, openFolder } from './system'
+import { listFonts } from './fonts'
 import { exportForTransfer, importFromFolder } from './transfer'
 
 // The installed app and "npm run dev" use the SAME data folder, so your photos,
@@ -327,7 +328,8 @@ if (!app.requestSingleInstanceLock()) {
     })
     ipcMain.handle('app:exportSessions', () => exportSessions(win))
     ipcMain.handle('sessions:exportAll', () => exportForTransfer(win))
-    ipcMain.handle('sessions:import', () => importFromFolder(win))
+    ipcMain.handle('fonts:list', () => listFonts())
+    ipcMain.handle('sessions:import', (_e, uploadOnline: boolean) => importFromFolder(win, !!uploadOnline))
 
     createWindow()
     app.on('activate', () => {

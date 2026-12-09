@@ -9,7 +9,7 @@ import { allStickerCategories, STICKERS, stickerCategoriesOf } from '../config/s
 import { categoriesOf, getAllTemplates, getTemplateById, sortCategories } from '../config/templates'
 import { saveContent, useContent } from '../state/content'
 import { useSettings } from '../state/settings'
-import { Draft, LayoutBuilder, newDraft } from './LayoutBuilder'
+import { Draft, LayoutBuilder, newDraft, withLayoutStyle } from './LayoutBuilder'
 import { LayoutConfig, TemplateConfig } from '../types'
 
 // ---------------------------------------------------------------------------
@@ -334,11 +334,15 @@ export function AdminContent(): React.JSX.Element {
 
   // ---------------- Layout builder ----------------
   if (view === 'layout') {
-    const submit = async (entry: CustomLayout): Promise<void> => {
-      const next = draft.id
-        ? content.customLayouts.map((l) => (l.id === entry.id ? entry : l))
-        : [...content.customLayouts, entry]
-      if (await save({ ...content, customLayouts: next }, `Saved "${entry.name}".`)) setView('list')
+    const submit = async ({ entry, id, style }: { entry: CustomLayout | null; id: string; style: LayoutStyle }): Promise<void> => {
+      let next: ContentFile = content
+      if (entry) {
+        const list = draft.id
+          ? content.customLayouts.map((l) => (l.id === entry.id ? entry : l))
+          : [...content.customLayouts, entry]
+        next = { ...content, customLayouts: list }
+      }
+      if (await save(withLayoutStyle(next, id, style), `Saved "${entry?.name ?? draft.name}".`)) setView('list')
     }
     return (
       <LayoutBuilder
@@ -386,6 +390,19 @@ export function AdminContent(): React.JSX.Element {
       <div className="row-hint" style={{ margin: '4px 0 10px', fontSize: 24 }}>
         Guests see the layouts in the order below. Use Up and Down to change it.
       </div>
+      <div className="row">
+        <div className="row-text">
+          <div className="row-label">Show prices on the layout screen</div>
+          <div className="row-hint">A price label under each layout. Set each price with Edit on the layout below</div>
+        </div>
+        <button
+          className={`switch ${content.pricesEnabled ? 'on' : ''}`}
+          onClick={() => void save({ ...content, pricesEnabled: !content.pricesEnabled })}
+          aria-label="Show prices on the layout screen"
+        >
+          <span />
+        </button>
+      </div>
       {layouts.map((l) => (
         <div className="row" key={l.id}>
           <div className="cm-thumb">
@@ -400,20 +417,20 @@ export function AdminContent(): React.JSX.Element {
           <button className="chip" disabled={layouts[0]?.id === l.id} onClick={() => moveLayout(l.id, -1)}>▲ Up</button>
           <button className="chip" disabled={layouts[layouts.length - 1]?.id === l.id} onClick={() => moveLayout(l.id, 1)}>▼ Down</button>
           <button className="chip" onClick={() => saveGuide(l)}>Guide image</button>
-          {isCustomLayoutId(l.id) && (
-            <>
-              <button
-                className="chip"
-                onClick={() => {
-                  const c = content.customLayouts.find((x) => x.id === l.id)
-                  if (c) { setNote(''); setDraft({ ...c }); setView('layout') }
-                }}
-              >
-                Edit
-              </button>
-              <button className="chip danger" onClick={() => askDeleteLayout(l)}>Delete</button>
-            </>
-          )}
+          <button
+            className="chip"
+            onClick={() => {
+              const style = content.layoutStyles[l.id] ?? {}
+              const c = content.customLayouts.find((x) => x.id === l.id)
+              if (c) setDraft({ ...c, style })
+              else setDraft({ ...newDraft(brand), id: l.id, name: l.name, builtIn: true, style }) // built-in: look and price only
+              setNote('')
+              setView('layout')
+            }}
+          >
+            Edit
+          </button>
+          {isCustomLayoutId(l.id) && <button className="chip danger" onClick={() => askDeleteLayout(l)}>Delete</button>}
           <button className={`switch ${l.enabled ? 'on' : ''}`} onClick={() => toggleLayout(l)} aria-label={`Show ${l.name} to guests`}>
             <span />
           </button>
@@ -575,6 +592,7 @@ export function AdminContent(): React.JSX.Element {
         />
       )}
 
+      
       {catFor && (
         <CategoryPicker
           name={catFor.name}

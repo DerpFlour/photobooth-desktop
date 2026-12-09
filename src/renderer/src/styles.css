@@ -73,10 +73,11 @@ button { font: inherit; cursor: pointer; border: none; }
 }
 
 /* ---------- layout preview ---------- */
-.lp { position: relative; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,0.15); }
+.lp { position: relative; border-radius: 12px; overflow: hidden; box-shadow: 0 5px 20px rgba(0,0,0,0.30); }
 .lp-slot { position: absolute; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 800; opacity: 1; }
 .lp-slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .lp-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lp-border { position: absolute; inset: 0; box-sizing: border-box; pointer-events: none; }
 .lp-footer { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; }
 
 /* ---------- home ---------- */
@@ -97,6 +98,8 @@ button { font: inherit; cursor: pointer; border: none; }
 .card.selected { border-color: var(--primary); }
 .card h3 { margin: 22px 0 4px; font-size: 42px; font-weight: 800; color: var(--text); }
 .card p { margin: 0; font-size: 26px; color: var(--muted); }
+
+.price-pill { font-family: "Segoe UI"; margin-top: 18px; padding: 8px 25px; border-radius: 999px; border: 4px solid var(--primary-dark); background: var(--primary-dark); color: #fff; font-size: 30px; font-weight: 600; line-height: 1; }
 
 .tpl-body { position: absolute; top: 150px; bottom: 170px; left: 90px; right: 90px; display: flex; gap: 70px; }
 .tpl-preview { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
@@ -390,9 +393,33 @@ input { user-select: text; -webkit-user-select: text; }
   text-align: center; padding-bottom: 16px;
 }
 .brand {
-  margin: 0; line-height: 1; letter-spacing: 0.06em; text-indent: 0.06em;
-  font-family: 'Yipes', 'Segoe UI', system-ui, sans-serif; font-weight: 300;
-  color: var(--primary-dark); white-space: nowrap;
+  margin: 0;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-indent: 0.06em;
+  font-family: 'Yipes', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 300;
+  color: var(--primary-dark); 
+  white-space: nowrap;
+
+  /* Pulsing glow animation */
+  animation: pulse 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    text-shadow:
+      0 0 10px rgba(201, 201, 201, 0.8),
+      0 0 20px rgba(255, 255, 255, 0.5),
+      0 0 30px rgba(255, 255, 255, 0.4);
+  }
+
+  to {
+    text-shadow:
+      0 0 20px rgb(201, 201, 201, 1),
+      0 0 40px rgba(255, 255, 255, 0.8),
+      0 0 60px rgba(255, 255, 255, 0.6);
+  }
 }
 .brand-rule { width: 96px; height: 4px; border-radius: 4px; margin: 34px 0 32px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
 .brand-instructions { margin: 0 0 40px; max-width: 1000px; font-family: 'Yipes', system-ui, sans-serif; font-size: 46px; line-height: 1.45; font-weight: 400; color: var(--muted); }.hero-btn {

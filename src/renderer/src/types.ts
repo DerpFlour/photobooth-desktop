@@ -13,7 +13,13 @@ export type LayoutConfig = {
   header?: number // empty space above the photos (canvas pixels)
   footer?: number // empty space below the photos
   cornerRadius?: number // 0 = square photo corners
-  label?: { text: string; family: string; size: number; bold: boolean; position: 'top' | 'bottom' }
+  label?: { text: string; family: string; size: number; bold: boolean; position: 'top' | 'bottom'; color?: string }  // Set by the admin (Content > Look & price). Not part of the layout's shape.
+  boxColor?: string // the numbered boxes on the layout screen (default: the brand blue)
+  price?: string // shown under the layout when prices are switched on
+  priceColor?: string // the price text
+  pillColor?: string // the rounded label behind the price
+  photoBorderWidth?: number // colored border around each photo (canvas pixels)
+  photoBorderColor?: string
 }
 
 // A frame/template. `overlays` maps a layout id to a transparent PNG file

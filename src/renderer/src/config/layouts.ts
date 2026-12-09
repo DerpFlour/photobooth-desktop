@@ -115,8 +115,7 @@ export function customToLayout(c: CustomLayout, enabled = true): LayoutConfig {
     header: c.header,
     footer: c.footer,
     cornerRadius: c.cornerRadius,
-    label: { text: c.labelText, family: c.labelFont, size: c.labelSize, bold: c.labelBold, position: c.labelPosition }
-  }
+    label: { text: c.labelText, family: c.labelFont, size: c.labelSize, bold: c.labelBold, position: c.labelPosition, color: c.labelColor }  }
 }
 
 // Returns a plain-words problem if a layout can't work, or null if it's fine.
@@ -136,6 +135,12 @@ export function slotProblem(c: CustomLayout): string | null {
 let cachedFor: ContentFile | null = null
 let cached: LayoutConfig[] = []
 
+// Adds the admin's look (box color, price, photo border) to a layout.
+function withStyle(l: LayoutConfig, content: ContentFile): LayoutConfig {
+  const st = content.layoutStyles?.[l.id]
+  if (!st) return l
+  return { ...l, boxColor: st.boxColor, price: st.price, priceColor: st.priceColor, pillColor: st.pillColor, photoBorderWidth: st.borderWidth, photoBorderColor: st.borderColor }}
+
 export function getAllLayouts(): LayoutConfig[] {
   const content = getContent()
   if (cachedFor !== content) {
@@ -149,7 +154,7 @@ export function getAllLayouts(): LayoutConfig[] {
     cached = natural
       .map((l, i) => ({ l, i }))
       .sort((a, b) => rank(a.l.id) - rank(b.l.id) || a.i - b.i)
-      .map((x) => x.l)
+      .map((x) => withStyle(x.l, content))
     cachedFor = content
   }
   return cached

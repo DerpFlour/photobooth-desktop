@@ -4,6 +4,7 @@ import { Confirm } from '../components/Confirm'
 import { Overlay } from '../components/Overlay'
 import { PinPad } from '../components/PinPad'
 import { ChoiceRow, NumberRow, TextRow, ToggleRow } from '../components/SettingRows'
+import { SessionQr, detailBox, hasQr } from '../components/SessionQr'
 import { fileUrl } from '../config/assets'
 import { getLayoutById } from '../config/layouts'
 import { getTemplateById } from '../config/templates'
@@ -181,8 +182,8 @@ function AdminPanel(): React.JSX.Element {
     const r = await window.api.exportAllSessions()
     setNotice(r.message)
   }
-  const importSome = async (): Promise<void> => {
-    const r = await window.api.importSessions()
+  const importSome = async (uploadOnline: boolean): Promise<void> => {
+    const r = await window.api.importSessions(uploadOnline)
     setNotice(r.message)
     await refresh()
   }
@@ -240,7 +241,7 @@ function AdminPanel(): React.JSX.Element {
             <div className="admin-grid">
               {sessions.map((s) => (
                 <button key={s.id} className="session-card" onClick={() => { setPrintNote(''); setSelected(s) }}>
-                  <img src={fileUrl(s.thumbPath, s.createdAt)} style={{ aspectRatio: s.width / s.height }} alt="" draggable={false} />
+<img src={fileUrl(s.stripPath, s.createdAt)} style={{ aspectRatio: s.width / s.height }} alt="" draggable={false} loading="lazy" decoding="async" />
                   <span>
                     {new Date(s.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
                     {s.cloud ? (s.cloud.status === 'ready' ? ' · online' : ` · ${s.cloud.status}`) : ''}
@@ -267,7 +268,8 @@ function AdminPanel(): React.JSX.Element {
               <button className="chip" onClick={refresh}>Refresh</button>
               <button className="chip" onClick={() => window.api.openSessionsFolder()}>Open sessions folder</button>
               <button className="chip" onClick={exportAll}>Export sessions</button>
-              <button className="chip" onClick={importSome}>Import sessions</button>
+              <button className="chip" onClick={() => importSome(false)}>Import sessions</button>
+              <button className="chip" onClick={() => importSome(true)}>Import + upload online</button>
               <button className="chip danger" onClick={askDeleteAll}>Delete all sessions</button>
             </div>
             {notice && <div className="notice">{notice}</div>}
@@ -463,8 +465,16 @@ function AdminPanel(): React.JSX.Element {
       {selected && (
         <Overlay>
           <div className="detail-row">
-            <img src={fileUrl(selected.stripPath, selected.createdAt)} alt="" />
-            {selected.gifPath && <img src={fileUrl(selected.gifPath, selected.createdAt)} alt="clip" />}
+            {(() => {
+              const box = detailBox(selected, hasQr(selected, settings.cloudEnabled))
+              return (
+                <>
+                  <img src={fileUrl(selected.stripPath, selected.createdAt)} style={box} alt="" />
+                  {selected.gifPath && <img src={fileUrl(selected.gifPath, selected.createdAt)} style={box} alt="clip" />}
+                </>
+              )
+            })()}
+            <SessionQr record={selected} size={240} />
           </div>
           <div className="modal-text">
             {new Date(selected.createdAt).toLocaleString()} · {getLayoutById(selected.layoutId)?.name ?? selected.layoutId} ·{' '}
@@ -498,6 +508,17 @@ function AdminPanel(): React.JSX.Element {
                 }
               }}
             />
+            {settings.cloudEnabled && (!selected.cloud || selected.cloud.status === 'failed') && (
+              <Button
+                label={selected.cloud ? 'Retry upload' : 'Upload online'}
+                variant="secondary"
+                onClick={async () => {
+                  const info = await window.api.cloudShare(selected.id)
+                  setSelected({ ...selected, cloud: info ?? undefined })
+                  await refresh()
+                }}
+              />
+            )}
             {selected.cloud && (
               <Button
                 label="Copy link"

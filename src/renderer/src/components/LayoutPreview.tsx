@@ -18,6 +18,7 @@ export function LayoutPreview({ layout, template, height, photos }: Props): Reac
   const overlay = overlayFor(template, layout.id)
   const label = template && !overlay ? labelFor(layout, template) : null
   const radius = Math.max(0, (layout.cornerRadius ?? 14) * k)
+  const borderPx = (layout.photoBorderWidth ?? 0) > 0 ? Math.max(1, (layout.photoBorderWidth ?? 0) * k) : 0
 
   return (
     <div className="lp" style={{ width, height, background: template?.backgroundColor ?? '#fff' }}>
@@ -29,11 +30,14 @@ export function LayoutPreview({ layout, template, height, photos }: Props): Reac
             className="lp-slot"
             style={{
               left: s.x * k, top: s.y * k, width: s.width * k, height: s.height * k,
-              background: template?.slotColor ?? '#e6e6e6', borderRadius: radius,
-              color: template?.textColor ?? '#999', fontSize: Math.max(12, 70 * k)
+              background: template?.slotColor ?? layout.boxColor ?? '#2563c9', borderRadius: radius,
+              color: template?.textColor ?? '#ffffff', fontSize: Math.max(12, 70 * k)
             }}
           >
-            {url ? <img src={url} alt="" draggable={false} /> : <span style={{ opacity: 0.6 }}>{i + 1}</span>}
+            {url ? <img src={url} alt="" draggable={false} /> : <span style={{ opacity: 0.85 }}>{i + 1}</span>}
+            {borderPx > 0 && (
+              <div className="lp-border" style={{ border: `${borderPx}px solid ${layout.photoBorderColor ?? '#ffffff'}`, borderRadius: radius }} />
+            )}
           </div>
         )
       })}
@@ -45,7 +49,7 @@ export function LayoutPreview({ layout, template, height, photos }: Props): Reac
           <div
             className="lp-footer"
             style={{
-              color: template.textColor,
+              color: label.color ?? template.textColor,
               top: label.centerY * k,
               transform: 'translateY(-50%)',
               fontFamily: `"${label.family}", "Segoe UI", sans-serif`,

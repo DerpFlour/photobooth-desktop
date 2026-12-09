@@ -17,6 +17,8 @@ const empty = (): ContentFile => ({
   templateCategories: {},
   categoryOrder: [],
   layoutOrder: [],
+  layoutStyles: {},
+  pricesEnabled: false,
   stickersEnabled: true,
   stickerCategories: {},
   stickerCategoryList: [],
@@ -51,6 +53,29 @@ function strings(v: unknown, maxItems: number, maxLen: number): string[] {
     .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
     .map((x) => x.trim().slice(0, maxLen))
   return cleaned.filter((x, i) => cleaned.indexOf(x) === i).slice(0, maxItems)
+}
+
+// id -> a layout's look (box color, price text, photo border).
+function layoutStyles(v: unknown): Record<string, LayoutStyle> {
+  const out: Record<string, LayoutStyle> = {}
+  if (v && typeof v === 'object') {
+    for (const [key, value] of Object.entries(v).slice(0, 60)) {
+      if (key.length > 64 || !value || typeof value !== 'object') continue
+      const s = value as Record<string, unknown>
+      const style: LayoutStyle = {}
+      if (typeof s.boxColor === 'string') style.boxColor = colour(s.boxColor, '#7da7ea')
+      if (typeof s.price === 'string' && s.price.trim()) style.price = s.price.trim().slice(0, 24)
+      if (typeof s.priceColor === 'string') style.priceColor = colour(s.priceColor, '#ffffff')
+      if (typeof s.pillColor === 'string') style.pillColor = colour(s.pillColor, '#0f2a5c')
+      const width = num(s.borderWidth, 0, 60, 0)
+      if (width > 0) {
+        style.borderWidth = width
+        style.borderColor = colour(s.borderColor, '#ffffff')
+      }
+      if (style.boxColor || style.price || style.borderWidth || style.priceColor || style.pillColor) out[key] = style
+    }
+  }
+  return out
 }
 
 // id -> the categories a sticker is in (a sticker may be in none).
@@ -111,10 +136,10 @@ function sanitize(raw: unknown): ContentFile {
       footer: num(l.footer, 0, 300, 110),
       cornerRadius: num(l.cornerRadius, 0, 60, 14),
       labelText: typeof l.labelText === 'string' ? l.labelText.slice(0, 40) : 'click',
-      labelFont: typeof l.labelFont === 'string' && /^[A-Za-z0-9 ]{1,40}$/.test(l.labelFont) ? l.labelFont : 'Segoe UI',
-      labelSize: num(l.labelSize, 12, 240, 44),
+      labelFont: typeof l.labelFont === 'string' && /^[\p{L}\p{N} ._&()+-]{1,60}$/u.test(l.labelFont) ? l.labelFont : 'Segoe UI',      labelSize: num(l.labelSize, 12, 240, 44),
       labelBold: typeof l.labelBold === 'boolean' ? l.labelBold : true,
-      labelPosition: l.labelPosition === 'top' ? 'top' : 'bottom'
+      labelPosition: l.labelPosition === 'top' ? 'top' : 'bottom',
+      labelColor: typeof l.labelColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(l.labelColor) ? l.labelColor : undefined
     })
   }
 
@@ -147,6 +172,8 @@ function sanitize(raw: unknown): ContentFile {
     templateCategories: categoryLists(r),
     categoryOrder: strings(r.categoryOrder, 40, 24),
     layoutOrder: strings(r.layoutOrder, 60, 64),
+    layoutStyles: layoutStyles(r.layoutStyles),
+    pricesEnabled: r.pricesEnabled === true,
     stickersEnabled: typeof r.stickersEnabled === 'boolean' ? r.stickersEnabled : true,
     stickerCategories: stickerLists(r.stickerCategories),
     stickerCategoryList: strings(r.stickerCategoryList, 40, 24),

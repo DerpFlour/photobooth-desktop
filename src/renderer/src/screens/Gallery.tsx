@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Button } from '../components/Button'
 import { Overlay } from '../components/Overlay'
 import { SwipeRow } from '../components/SwipeRow'
-import { fileUrl } from '../config/assets'
+import { SessionQr, detailBox, hasQr } from '../components/SessionQr'
 import { useNav } from '../state/nav'
 import { useSettings } from '../state/settings'
+import { fileUrl } from '../config/assets'
 
 // Guests can look at other recent sessions (read only), newest first, with
 // older ones a swipe away. At most 12 are shown. The admin can switch the
@@ -38,7 +39,7 @@ export function Gallery(): React.JSX.Element {
           <SwipeRow>
             {items.map((s) => (
               <button key={s.id} className="gal-card" onClick={() => setOpen(s)}>
-                <img src={fileUrl(s.thumbPath, s.createdAt)} style={{ aspectRatio: s.width / s.height }} alt="" draggable={false} />
+                <img src={fileUrl(s.stripPath, s.createdAt)} style={{ aspectRatio: s.width / s.height }} alt="" draggable={false} loading="lazy" decoding="async" />
                 <span>{new Date(s.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
               </button>
             ))}
@@ -52,11 +53,10 @@ export function Gallery(): React.JSX.Element {
 
       {open && (
         <Overlay onClick={() => setOpen(null)}>
-          {/* The strip and the clip are shown at the same size */}
+          {/* The strip and the clip are shown at the same size, with the download QR code beside them */}
           <div className="detail-row">
             {(() => {
-              const k = Math.min(880 / open.width, 620 / open.height)
-              const box = { width: Math.round(open.width * k), height: Math.round(open.height * k) }
+              const box = detailBox(open, hasQr(open, settings.cloudEnabled))
               return (
                 <>
                   <img src={fileUrl(open.stripPath, open.createdAt)} style={box} alt="" />
@@ -64,6 +64,7 @@ export function Gallery(): React.JSX.Element {
                 </>
               )
             })()}
+            <SessionQr record={open} size={240} />
           </div>
           <div className="modal-buttons" onClick={(e) => e.stopPropagation()}>
             <Button label="Close" onClick={() => setOpen(null)} />

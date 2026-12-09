@@ -1,14 +1,16 @@
 import { BrowserWindow, dialog, nativeImage, shell } from 'electron'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { addSessions, allSessions, sessionsDir } from './storage'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { shareSession } from './cloud'
+import { addSessions, allSessions, resolveSessionFile, sessionsDir } from './storage'
 
-// Moving saved sessions between computers.
+// Moving saved sessions between computers, and adding sessions by hand.
 //   Export: copies every session (all its files) plus a list into a new folder.
-//   Import: reads such a folder (or a plain copy of a "sessions" folder) and adds
-//           the sessions to this computer, without touching the ones already here.
+//   Import: finds session folders inside the chosen folder, however deep (up to
+//           3 levels), and adds them. A session folder is any folder that has a
+//           picture called strip.png or strip.jpg (capital letters don't matter).
+//           It may also hold clip.gif and photo-1.jpg, photo-2.jpg ...
 
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 const LIST_NAME = 'sessions.json'
 
 async function pickFolder(win: BrowserWindow | null, title: string): Promise<string | null> {
@@ -30,9 +32,14 @@ export async function exportForTransfer(win: BrowserWindow | null): Promise<{ ok
   for (const r of allSessions()) {
     const from = join(sessionsDir(), r.id)
     if (!existsSync(from)) continue
-    cpSync(from, join(folders, r.id), { recursive: true, preserveTimestamps: true })
+    cpSync(from, join(folders, r.id), {
+      recursive: true,
+      preserveTimestamps: true,
+      filter: (src) => basename(src).toLowerCase() !== 'thumb.jpg' // old small pictures are not needed
+    })
     const copy: SessionRecord = { ...r }
     delete copy.cloud // online links belong to this computer
+    delete copy.thumbPath
     exported.push(copy)
   }
   if (exported.length === 0) return { ok: true, message: 'There are no saved sessions to export yet.' }
@@ -42,17 +49,73 @@ export async function exportForTransfer(win: BrowserWindow | null): Promise<{ ok
   return { ok: true, message: `Exported ${exported.length} sessions to "${target}". Copy that whole folder to the other computer, then use "Import sessions" there.` }
 }
 
-export async function importFromFolder(win: BrowserWindow | null): Promise<{ ok: boolean; message: string }> {
-  const dir = await pickFolder(win, 'Choose the exported folder (or a copy of a "sessions" folder)')
+// ---------------------------------------------------------------------------
+// Import
+// ---------------------------------------------------------------------------
+
+type Candidate = {
+  dir: string
+  name: string
+  strip: string // the strip file's real name (any capital letters)
+  clip?: string
+  photos: { file: string; n: number }[]
+}
+
+// Looks for folders that contain strip.png / strip.jpg. Stops at that folder.
+function findCandidates(dir: string, depth: number, out: Candidate[]): void {
+  let entries: import('node:fs').Dirent[]
+  try {
+    entries = readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  const files = entries.filter((e) => e.isFile()).map((e) => e.name)
+  const strip = files.find((n) => /^strip\.(jpe?g|png)$/i.test(n))
+  if (strip) {
+    const clip = files.find((n) => /^clip\.gif$/i.test(n)) ?? files.find((n) => /\.gif$/i.test(n))
+    const photos: { file: string; n: number }[] = []
+    for (const f of files) {
+      const m = /^photo-(\d+)\.jpe?g$/i.exec(f)
+      if (m) photos.push({ file: f, n: Number(m[1]) })
+    }
+    out.push({ dir, name: basename(dir), strip, clip, photos })
+    return
+  }
+  if (depth >= 3) return
+  for (const e of entries) if (e.isDirectory()) findCandidates(join(dir, e.name), depth + 1, out)
+}
+
+// A safe folder name: letters, numbers, - and _ (max 64).
+const cleanId = (name: string): string =>
+  name.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64)
+
+// Booth session names start with the time they were made (in base 36).
+function dateFromId(id: string): number | null {
+  const m = /^([0-9a-z]{7,9})-/i.exec(id)
+  if (!m) return null
+  const t = parseInt(m[1].toLowerCase(), 36)
+  return t > 1.5e12 && t < 4.1e12 ? t : null
+}
+
+export async function importFromFolder(
+  win: BrowserWindow | null,
+  uploadOnline: boolean
+): Promise<{ ok: boolean; message: string }> {
+  const dir = await pickFolder(win, 'Choose the folder with the sessions (or one session folder)')
   if (!dir) return { ok: false, message: 'Cancelled.' }
 
-  // The session folders are either inside "sessions" or directly in the chosen folder.
-  const inner = join(dir, 'sessions')
-  const root = existsSync(inner) && statSync(inner).isDirectory() ? inner : dir
+  const found: Candidate[] = []
+  findCandidates(dir, 0, found)
+  if (found.length === 0) {
+    return {
+      ok: false,
+      message: `No sessions found in "${dir}". A session folder needs a picture named strip.png or strip.jpg (it can also have clip.gif and photo-1.jpg, photo-2.jpg ...).`
+    }
+  }
 
-  // The list that came with the export (dates, layout names). Optional.
+  // The list that came with an export (dates, layout names). Optional.
   const known = new Map<string, SessionRecord>()
-  for (const file of [join(dir, LIST_NAME), join(root, LIST_NAME)]) {
+  for (const file of [join(dir, LIST_NAME), join(dir, '..', LIST_NAME)]) {
     try {
       const raw = JSON.parse(readFileSync(file, 'utf8'))
       if (Array.isArray(raw)) for (const r of raw) if (r && typeof r.id === 'string') known.set(r.id, r)
@@ -61,47 +124,80 @@ export async function importFromFolder(win: BrowserWindow | null): Promise<{ ok:
     }
   }
 
-  const have = new Set(allSessions().map((r) => r.id))
+  const byId = new Map(allSessions().map((r) => [r.id, r]))
+  // A session counts as "already here" only if its picture is really on disk.
+  const isHere = (id: string): boolean => {
+    const r = byId.get(id)
+    if (!r) return false
+    const file = resolveSessionFile(r.stripPath)
+    return !!file && existsSync(file)
+  }
+
   const added: SessionRecord[] = []
-  let skipped = 0
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !ID_PATTERN.test(entry.name)) continue
-    const id = entry.name
-    const from = join(root, id)
-    const stripName = ['strip.jpg', 'strip.png'].find((n) => existsSync(join(from, n)))
-    if (!stripName || have.has(id)) {
-      skipped++
+  const used = new Set<string>()
+  let alreadyHere = 0
+  let broken = 0
+  let restored = 0
+  for (const c of found) {
+    let id = cleanId(c.name)
+    if (!id || used.has(id)) id = `imported-${Date.now().toString(36)}-${used.size}`
+    used.add(id)
+    if (isHere(id)) {
+      alreadyHere++
       continue
     }
+
     const to = join(sessionsDir(), id)
     try {
-      cpSync(from, to, { recursive: true, preserveTimestamps: true })
+      rmSync(to, { recursive: true, force: true })
+      mkdirSync(to, { recursive: true })
+      const stripExt = /\.png$/i.test(c.strip) ? 'png' : 'jpg'
+      const stripName = `strip.${stripExt}`
+      copyFileSync(join(c.dir, c.strip), join(to, stripName))
+      if (c.clip) copyFileSync(join(c.dir, c.clip), join(to, 'clip.gif'))
+      for (const p of c.photos) copyFileSync(join(c.dir, p.file), join(to, `photo-${p.n}.jpg`))
+
+      const size = nativeImage.createFromPath(join(to, stripName)).getSize()
+      if (!size.width || !size.height) throw new Error('the strip picture could not be read')
+
+      const files = readdirSync(to)
+      const bytes = files.reduce((sum, n) => sum + statSync(join(to, n)).size, 0)
+      const m = known.get(c.name) ?? known.get(id)
+      if (byId.has(id)) restored++
+      added.push({
+        id,
+        createdAt: typeof m?.createdAt === 'number' ? m.createdAt : (dateFromId(id) ?? statSync(join(to, stripName)).mtimeMs),
+        layoutId: typeof m?.layoutId === 'string' ? m.layoutId : '',
+        templateId: typeof m?.templateId === 'string' ? m.templateId : '',
+        stripPath: `sessions/${id}/${stripName}`,
+        gifPath: files.includes('clip.gif') ? `sessions/${id}/clip.gif` : undefined,
+        width: size.width,
+        height: size.height,
+        bytes,
+        photoCount: typeof m?.photoCount === 'number' ? m.photoCount : c.photos.length,
+        originalsKept: c.photos.length > 0
+      })
     } catch (e) {
-      console.warn('[import] could not copy', id, e)
-      skipped++
-      continue
+      console.warn('[import] could not import', c.dir, e)
+      rmSync(to, { recursive: true, force: true })
+      broken++
     }
-    const files = readdirSync(to)
-    const bytes = files.reduce((sum, n) => sum + statSync(join(to, n)).size, 0)
-    const photos = files.filter((n) => /^photo-\d+\.jpg$/.test(n)).length
-    const size = nativeImage.createFromPath(join(to, stripName)).getSize()
-    const m = known.get(id)
-    added.push({
-      id,
-      createdAt: typeof m?.createdAt === 'number' ? m.createdAt : statSync(join(to, stripName)).mtimeMs,
-      layoutId: typeof m?.layoutId === 'string' ? m.layoutId : '',
-      templateId: typeof m?.templateId === 'string' ? m.templateId : '',
-      stripPath: `sessions/${id}/${stripName}`,
-      thumbPath: `sessions/${id}/${files.includes('thumb.jpg') ? 'thumb.jpg' : stripName}`,
-      gifPath: files.includes('clip.gif') ? `sessions/${id}/clip.gif` : undefined,
-      width: size.width || m?.width || 0,
-      height: size.height || m?.height || 0,
-      bytes,
-      photoCount: typeof m?.photoCount === 'number' ? m.photoCount : photos,
-      originalsKept: photos > 0
-    })
   }
+
   if (added.length > 0) addSessions(added)
-  const extra = skipped > 0 ? ` (${skipped} skipped: already here, or not a session folder)` : ''
-  return { ok: true, message: added.length > 0 ? `Imported ${added.length} sessions${extra}.` : `Nothing new to import${extra}.` }
+
+  let shared = 0
+  if (uploadOnline) for (const r of added) if (shareSession(r.id)) shared++
+
+  const parts = [`Found ${found.length} session ${found.length === 1 ? 'folder' : 'folders'}: imported ${added.length}`]
+  if (restored > 0) parts.push(`${restored} of them restored`)
+  if (alreadyHere > 0) parts.push(`${alreadyHere} already here`)
+  if (broken > 0) parts.push(`${broken} could not be read`)
+  let message = parts.join(', ') + '.'
+  if (uploadOnline && added.length > 0) {
+    message += shared > 0
+      ? ` ${shared} sent to the online upload queue (a link older than the retention time is not uploaded).`
+      : ' Online upload is not set up, so nothing was uploaded (see Admin → Settings).'
+  }
+  return { ok: true, message }
 }

@@ -104,6 +104,7 @@ declare global {
     labelSize: number
     labelBold: boolean
     labelPosition: 'top' | 'bottom'
+    labelColor?: string // undefined = the template's own text color
   }
 
   interface CustomTemplate {
@@ -116,6 +117,15 @@ declare global {
     slotColor: string
     textColor: string
   }
+  // How one layout looks: set by the admin.
+  interface LayoutStyle {
+    boxColor?: string // numbered boxes on the layout screen (default brand blue)
+    price?: string // any text, for example "₱80"
+    priceColor?: string // the price text color
+    pillColor?: string // the rounded label behind the price
+    borderWidth?: number // colored border around each photo, in print pixels
+    borderColor?: string
+  }
 
   interface ContentFile {
     customLayouts: CustomLayout[]
@@ -125,6 +135,8 @@ declare global {
     templateCategories: Record<string, string[]> // id -> every category it appears under (missing = its own)
     categoryOrder: string[] // the order of the category buttons guests see
     layoutOrder: string[] // the order guests see the layouts in (missing ones come last)
+    layoutStyles: Record<string, LayoutStyle> // layout id -> its look (box color, price, photo border)
+    pricesEnabled: boolean // true = guests see each layout's price label
     stickersEnabled: boolean // false = guests get no Stickers menu
     stickerCategories: Record<string, string[]> // sticker id -> the categories it is in (missing = none)
     stickerCategoryList: string[] // every sticker category, in the order guests see them (can include empty ones)
@@ -167,7 +179,7 @@ declare global {
     layoutId: string
     templateId: string
     stripPath: string
-    thumbPath: string
+    thumbPath?: string // old sessions only; no longer used (the strip is shown)
     gifPath?: string // the behind-the-scenes clip, if there is one
     cloud?: CloudInfo // online sharing, if it is switched on
     width: number
@@ -187,7 +199,6 @@ declare global {
     photoCount: number
     ext: 'jpg' | 'png'
     strip: ArrayBuffer
-    thumb: ArrayBuffer
     gif?: ArrayBuffer // the behind-the-scenes clip
     originals: ArrayBuffer[] // full-size photos (empty unless "keep originals" is on)
   }
@@ -237,7 +248,8 @@ declare global {
     appExit(): Promise<void>
     appExportSessions(): Promise<{ ok: boolean; message: string }>
     exportAllSessions(): Promise<{ ok: boolean; message: string }>
-    importSessions(): Promise<{ ok: boolean; message: string }>
+    listFonts(): Promise<string[]>
+    importSessions(uploadOnline: boolean): Promise<{ ok: boolean; message: string }>
   }
 
   interface Window {

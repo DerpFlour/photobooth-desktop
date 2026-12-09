@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/Button'
 import { getLayoutById } from '../config/layouts'
 import { frameBudget, ShotRecorder } from '../render/clip'
+import { clipPixelWidth } from '../render/gif'
 import { useCamera } from '../state/camera'
 import { setIdleBlocked } from '../state/idle'
 import { useNav } from '../state/nav'
@@ -59,8 +60,7 @@ export function Capture({ retake }: { retake?: number }): React.JSX.Element | nu
     const recordClip = settings.gifEnabled
     const fps = settings.gifFps
     const budget = frameBudget(settings.countdownSeconds * 1000, fps)
-    const toClip = settings.gifWidth / layout.canvas.width // photo window size inside the clip
-
+    const toClip = clipPixelWidth(layout, settings.gifWidth) / layout.canvas.width // photo window size inside the clip
     let timer: number | undefined
     const stopTimer = (): void => {
       if (timer !== undefined) {

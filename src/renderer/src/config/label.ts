@@ -1,6 +1,6 @@
 import { LayoutConfig, TemplateConfig } from '../types'
 
-export type Label = { text: string; family: string; size: number; bold: boolean; centerY: number }
+export type Label = { text: string; family: string; size: number; bold: boolean; centerY: number; color?: string }
 
 // The text written on a strip (when its template has no frame picture).
 // A layout built in the admin brings its own text, font and position; the
@@ -25,6 +25,7 @@ export function labelFor(layout: LayoutConfig, template: TemplateConfig): Label 
     family: own?.family ?? 'Segoe UI',
     size: own?.size ?? 44,
     bold: own?.bold ?? true,
+    color: own?.color,
     centerY
   }
 }
