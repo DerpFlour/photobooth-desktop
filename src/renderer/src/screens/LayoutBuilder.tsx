@@ -5,7 +5,7 @@ import { FontPicker } from '../components/FontPicker'
 import { LayoutPreview } from '../components/LayoutPreview'
 import { NumberRow, ToggleRow } from '../components/SettingRows'
 import { customToLayout, getAllLayouts, slotProblem } from '../config/layouts'
-import { getTemplateById } from '../config/templates'
+import { blendColors, getTemplateById, readableOn } from '../config/templates'
 import { LayoutConfig } from '../types'
 
 export const DEFAULT_BOX_COLOR = '#2563c9' // the brand blue
@@ -19,7 +19,8 @@ export type Draft = Omit<CustomLayout, 'id'> & { id?: string; style: LayoutStyle
 // Writes one layout's look into the content (and forgets it when it is all default).
 export function withLayoutStyle(content: ContentFile, layoutId: string, style: LayoutStyle): ContentFile {
   const next = { ...content.layoutStyles }
-  const plain = !style.price && !style.boxColor && !style.borderWidth && !style.priceColor && !style.pillColor
+  const plain =
+    !style.price && !style.boxColor && !style.borderWidth && !style.priceColor && !style.pillColor && !style.frameColor && !style.images?.length
   if (plain) delete next[layoutId]
   else next[layoutId] = style
   return { ...content, layoutStyles: next }
@@ -49,8 +50,8 @@ const PRESETS: { label: string; values: Partial<Draft> & { name: string } }[] = 
   { label: 'Landscape 2×2', values: { name: 'Landscape Grid', canvasW: 1800, canvasH: 1200, columns: 2, rows: 2, footer: 110 } }
 ]
 
-type Tab = 'layout' | 'text' | 'price'
-const TAB_NAMES: Record<Tab, string> = { layout: 'Layout & photos', text: 'Text', price: 'Price label' }
+type Tab = 'layout' | 'text' | 'images' | 'price'
+const TAB_NAMES: Record<Tab, string> = { layout: 'Layout & photos', text: 'Text', images: 'Images', price: 'Price label' }
 
 export function LayoutBuilder(props: {
   draft: Draft
@@ -68,7 +69,43 @@ export function LayoutBuilder(props: {
   const [tab, setTab] = useState<Tab>('layout')
   const [previewAs, setPreviewAs] = useState<'screen' | 'strip'>('screen')
   const [fontOpen, setFontOpen] = useState(false)
-  const tabs: Tab[] = draft.builtIn ? ['layout', 'price'] : ['layout', 'text', 'price']
+  const [imgSel, setImgSel] = useState(0)
+  const [imgError, setImgError] = useState('')
+  const tabs: Tab[] = draft.builtIn ? ['layout', 'images', 'price'] : ['layout', 'text', 'images', 'price']
+  const images = st.images ?? []
+  const sel = Math.min(imgSel, images.length - 1)
+  const setImage = (index: number, patch: Partial<LayoutImage>): void =>
+    setStyle({ images: images.map((im, j) => (j === index ? { ...im, ...patch } : im)) })
+  const addImage = async (): Promise<void> => {
+    setImgError('')
+    try {
+      const picked = await window.api.contentPickPng()
+      if (!picked) return
+      const file = await window.api.contentStoreFrame(picked.bytes)
+      const next = [...images, { file, x: 50, y: 12, size: 40, rotation: 0 }]
+      setStyle({ images: next })
+      setImgSel(next.length - 1)
+      setPreviewAs('strip')
+    } catch (e) {
+      setImgError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  // Layering: the first image is at the back, the last one is in front.
+  const moveImage = (index: number, direction: -1 | 1): void => {
+    const j = index + direction
+    if (j < 0 || j >= images.length) return
+    const next = [...images]
+    ;[next[index], next[j]] = [next[j], next[index]]
+    setStyle({ images: next })
+    setImgSel(j)
+  }
+
+  const removeImage = (index: number): void => {
+    const next = images.filter((_, j) => j !== index)
+    setStyle({ images: next.length > 0 ? next : undefined })
+    setImgSel(Math.max(0, index - 1))
+  }
 
   const custom: CustomLayout = { ...draft, id: draft.id ?? 'custom-preview' }
   const problem = draft.builtIn ? null : slotProblem(custom)
@@ -77,8 +114,13 @@ export function LayoutBuilder(props: {
   const preview: LayoutConfig = {
     ...base,
     boxColor: st.boxColor, price: st.price, priceColor: st.priceColor, pillColor: st.pillColor,
-    photoBorderWidth: st.borderWidth, photoBorderColor: st.borderColor
+    photoBorderWidth: st.borderWidth, photoBorderColor: st.borderColor, images: st.images
   }
+  // The strip preview uses the color frame when one is set.
+  const white = getTemplateById('white-solid')
+  const stripTemplate = white && st.frameColor
+    ? { ...white, backgroundColor: st.frameColor, textColor: readableOn(st.frameColor), slotColor: blendColors(st.frameColor, readableOn(st.frameColor), 0.12) }
+    : white
   const hasFrames = draft.id ? content.customTemplates.some((t) => t.layoutId === draft.id) : false
   const isDefaultName = !draft.name || draft.name === 'New layout' || PRESETS.some((p) => p.values.name === draft.name)
   const aspect = preview.canvas.width / preview.canvas.height
@@ -89,7 +131,7 @@ export function LayoutBuilder(props: {
 
   const goTab = (t: Tab): void => {
     setTab(t)
-    setPreviewAs(t === 'text' ? 'strip' : 'screen') // the text shows on the strip preview
+    setPreviewAs(t === 'text' || t === 'images' ? 'strip' : 'screen') // text and pictures show on the strip preview
   }
 
   const submit = async (): Promise<void> => {
@@ -186,6 +228,26 @@ export function LayoutBuilder(props: {
               </>
             )}
 
+            <div className="cm-group">Color frame</div>
+            <ColorRow
+              label="Frame color"
+              hint={st.frameColor ? 'Guests can pick a "Custom color" frame for this layout' : 'Off. Pick a color to add a plain "Custom color" frame, no picture needed'}
+              value={st.frameColor ?? '#ffffff'}
+              onChange={(v) => setStyle({ frameColor: v })}
+              resetLabel="Remove"
+              onReset={st.frameColor ? () => setStyle({ frameColor: undefined }) : undefined}
+            />
+            {!draft.builtIn && (
+              <ColorRow
+                label="Text color"
+                hint={draft.labelColor ? 'Used for the text on the strip' : 'Automatic: black or white, whichever reads best on each frame'}
+                value={draft.labelColor ?? (st.frameColor ? readableOn(st.frameColor) : '#0f2a5c')}
+                onChange={(v) => set({ labelColor: v })}
+                resetLabel="Automatic"
+                onReset={draft.labelColor ? () => set({ labelColor: undefined }) : undefined}
+              />
+            )}
+
             <div className="cm-group">Photo border &amp; box color</div>
             <NumberRow
               label="Photo border width"
@@ -251,6 +313,50 @@ export function LayoutBuilder(props: {
           </>
         )}
 
+        {/* ---------------- Images ---------------- */}
+        {tab === 'images' && (
+          <>
+            <div className="cm-group" style={{ marginTop: 0 }}>Images (logos, event titles)</div>
+            <div className="row">
+              <div className="row-text">
+                <div className="row-label">Add image</div>
+                <div className="row-hint">A PNG, ideally with a transparent background. Up to 4. They work with or without text, and appear on top of the strip.</div>
+              </div>
+              <button className="chip" disabled={images.length >= 4} onClick={addImage}>Add image</button>
+            </div>
+            {imgError && <div className="warn">{imgError}</div>}
+
+            {images.length > 0 && (
+              <>
+                <div className="cm-chips" style={{ marginTop: 8 }}>
+                  {images.map((_, i) => (
+                    <button key={i} className={`chip ${sel === i ? 'on' : ''}`} onClick={() => setImgSel(i)}>Image {i + 1}</button>
+                  ))}
+                </div>
+                <div className="row-hint" style={{ fontSize: 24, margin: '8px 0' }}>
+                  Tip: drag the image in the preview to move it.
+                  {images.length > 1 && ` Layering: Image 1 is at the back, Image ${images.length} is in front.`}
+                </div>
+                {images.length > 1 && (
+                  <div className="cm-chips" style={{ marginBottom: 8 }}>
+                    <button className="chip" disabled={sel <= 0} onClick={() => moveImage(sel, -1)}>▼ Send backward</button>
+                    <button className="chip" disabled={sel >= images.length - 1} onClick={() => moveImage(sel, 1)}>▲ Bring forward</button>
+                  </div>
+                )}
+                <NumberRow label="Left / right" hint="Position of the middle of the image (0 = left edge, 100 = right edge)" value={images[sel].x} min={-50} max={150} step={1} unit=" %" onChange={(v) => setImage(sel, { x: v })} />
+                <NumberRow label="Up / down" hint="0 = top edge, 100 = bottom edge" value={images[sel].y} min={-50} max={150} step={1} unit=" %" onChange={(v) => setImage(sel, { y: v })} />
+                <NumberRow label="Size" hint="Width of the image, as a % of the paper width" value={images[sel].size} min={2} max={200} step={1} unit=" %" onChange={(v) => setImage(sel, { size: v })} />
+                <NumberRow label="Rotate" value={images[sel].rotation} min={-180} max={180} step={1} unit="°" onChange={(v) => setImage(sel, { rotation: v })} />
+                <div className="cm-chips" style={{ marginTop: 10 }}>
+                  <button className="chip" onClick={() => setImage(sel, { x: 50 })}>Center left/right</button>
+                  <button className="chip" onClick={() => setImage(sel, { rotation: 0 })}>No rotation</button>
+                  <button className="chip danger" onClick={() => removeImage(sel)}>Remove image</button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+
         {/* ---------------- Price label ---------------- */}
         {tab === 'price' && (
           <>
@@ -298,8 +404,11 @@ export function LayoutBuilder(props: {
         </div>
         <LayoutPreview
           layout={preview}
-          template={previewAs === 'strip' ? getTemplateById('white-solid') : undefined}
+          template={previewAs === 'strip' ? stripTemplate : undefined}
           height={Math.min(520, Math.floor(600 / aspect))}
+          selectedImage={sel >= 0 ? sel : null}
+          onImageSelect={setImgSel}
+          onImageMove={(i, x, y) => setImage(i, { x, y })}
         />
         {previewAs === 'screen' && st.price?.trim() && (
           <div

@@ -6,7 +6,7 @@ import { getLayoutById } from '../config/layouts'
 import { getTemplateById } from '../config/templates'
 import { canvasToBlob, drawStrip } from '../render/drawStrip'
 import { renderClipGif } from '../render/gif'
-import { loadFrame, loadPhotos, loadStickers } from '../render/loaders'
+import { loadFrame, loadLayoutImages, loadPhotos, loadStickers } from '../render/loaders'
 import { countPrint, printSession, printsUsed } from '../render/printing'
 import { useNav } from '../state/nav'
 import { useSession } from '../state/session'
@@ -73,6 +73,7 @@ export function Result(): React.JSX.Element | null {
           photos: bitmaps,
           photoIds: photos.map((p) => p?.id ?? ''),
           frame: await loadFrame(template, layout.id),
+          layoutImages: await loadLayoutImages(layout),
           stickers: await loadStickers(edit.stickers.map((s) => s.stickerId))
         }
 

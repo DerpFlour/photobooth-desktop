@@ -10,7 +10,7 @@ import { guestStickerCategories, guestStickers } from '../config/stickers'
 import { getTemplateById } from '../config/templates'
 import { buildPhotoMatrix, FILTERS } from '../render/colorMatrix'
 import { StripAssets } from '../render/drawStrip'
-import { loadFrame, loadPhotos, loadStickers } from '../render/loaders'
+import { loadFrame, loadLayoutImages, loadPhotos, loadStickers } from '../render/loaders'
 import { getContent } from '../state/content'
 import { useNav } from '../state/nav'
 import { useSession } from '../state/session'
@@ -38,6 +38,7 @@ export function Edit(): React.JSX.Element | null {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [bitmaps, setBitmaps] = useState<(ImageBitmap | null)[]>([])
   const [frame, setFrame] = useState<HTMLImageElement | null>(null)
+  const [layoutImgs, setLayoutImgs] = useState<Record<string, HTMLImageElement>>({})
   const [stickerImgs, setStickerImgs] = useState<Record<string, HTMLImageElement>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -54,12 +55,14 @@ export function Edit(): React.JSX.Element | null {
       try {
         loaded = await loadPhotos(photos)
         const f = await loadFrame(template, layout.id)
+        const li = await loadLayoutImages(layout)
         if (!alive) {
           loaded.forEach((b) => b?.close())
           return
         }
         setBitmaps(loaded)
         setFrame(f)
+        setLayoutImgs(li)
         setLoading(false)
       } catch (e) {
         if (alive) setError(String(e))
@@ -86,8 +89,8 @@ export function Edit(): React.JSX.Element | null {
   }, [stickerKey])
 
   const assets = useMemo<StripAssets>(
-    () => ({ photos: bitmaps, photoIds: photos.map((p) => p?.id ?? ''), frame, stickers: stickerImgs }),
-    [bitmaps, photos, frame, stickerImgs]
+    () => ({ photos: bitmaps, photoIds: photos.map((p) => p?.id ?? ''), frame, stickers: stickerImgs, layoutImages: layoutImgs }),
+    [bitmaps, photos, frame, stickerImgs, layoutImgs]
   )
   // Recomputed only when the filter or sliders change.
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -51,6 +51,21 @@ export const BUILT_IN_TEMPLATES: TemplateConfig[] = [
   { id: 'lilac', name: 'Lilac Dream', category: 'Playful', layoutIds: ['strip-4'], enabled: false, backgroundColor: '#DCCBFF', slotColor: '#FFFFFF', textColor: '#5B3FA8', footerText: 'dreamy' }
 ]
 
+// Black or white text, whichever is easier to read on this color.
+export function readableOn(hex: string): string {
+  const n = parseInt(hex.slice(1), 16)
+  const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)
+  return lum > 150 ? '#1a1a1a' : '#ffffff'
+}
+
+// Mixes two colors (amount 0 = a, 1 = b).
+export function blendColors(a: string, b: string, amount: number): string {
+  const x = parseInt(a.slice(1), 16)
+  const y = parseInt(b.slice(1), 16)
+  const mix = (shift: number): number => Math.round(((x >> shift) & 255) * (1 - amount) + ((y >> shift) & 255) * amount)
+  return '#' + [16, 8, 0].map((sh) => mix(sh).toString(16).padStart(2, '0')).join('')
+}
+
 // Built-in + imported frames, with the admin's on/off switches and categories
 // applied. Rebuilt only when the content changes, so the list is stable
 // between renders.
@@ -81,7 +96,26 @@ export function getAllTemplates(): TemplateConfig[] {
           enabled: content.templateEnabled[c.id] ?? true,
           custom: true
         })
-      )
+      ),
+      // A plain "Custom color" frame for every layout whose admin set a frame color.
+      ...Object.entries(content.layoutStyles ?? {})
+        .filter(([, st]) => st.frameColor)
+        .map(([layoutId, st]): TemplateConfig => {
+          const id = `color-${layoutId}`
+          const text = readableOn(st.frameColor as string)
+          return {
+            id,
+            name: 'Custom color',
+            category: 'My frames',
+            categories: content.templateCategories[id] ?? ['My frames'],
+            layoutIds: [layoutId],
+            backgroundColor: st.frameColor as string,
+            slotColor: blendColors(st.frameColor as string, text, 0.12),
+            textColor: text,
+            footerText: '',
+            enabled: content.templateEnabled[id] ?? true
+          }
+        })
     ]
     cachedFor = content
   }

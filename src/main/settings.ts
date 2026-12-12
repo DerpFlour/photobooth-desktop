@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   brandInstructions: 'Choose a layout, strike a pose, and take your photos home.',
   brandButton: 'Take pictures',
   theme: 'calm', // calm | sky | rose
+  themeCustom: '', // the admin's own theme colors (JSON); '' = the theme's own colors 
   homeStrips: 'samples', // 'samples' = designed examples, 'recent' = guests' latest strips
   // printing
   printEnabled: true,

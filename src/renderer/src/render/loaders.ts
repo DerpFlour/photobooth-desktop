@@ -1,7 +1,7 @@
 import { overlayFor } from '../config/templates'
 import { getStickerById } from '../config/stickers'
-import { stickerUrl } from '../config/assets'
-import { CapturedPhoto, TemplateConfig } from '../types'
+import { fileUrl, stickerUrl } from '../config/assets'
+import { CapturedPhoto, LayoutConfig, TemplateConfig } from '../types'
 
 const cache = new Map<string, Promise<HTMLImageElement>>()
 
@@ -39,6 +39,20 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
 export async function loadFrame(template: TemplateConfig, layoutId: string): Promise<HTMLImageElement | null> {
   const url = overlayFor(template, layoutId)
   return url ? loadImage(url) : null
+}
+
+// The logos / titles the admin placed on a layout.
+export async function loadLayoutImages(layout: LayoutConfig): Promise<Record<string, HTMLImageElement>> {
+  const out: Record<string, HTMLImageElement> = {}
+  for (const im of layout.images ?? []) {
+    if (out[im.file]) continue
+    try {
+      out[im.file] = await loadImage(fileUrl(`frames/${im.file}`))
+    } catch (e) {
+      console.warn('[layout image] could not load', im.file, e)
+    }
+  }
+  return out
 }
 
 export async function loadStickers(ids: string[]): Promise<Record<string, HTMLImageElement>> {

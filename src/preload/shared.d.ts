@@ -28,6 +28,7 @@ declare global {
     brandInstructions: string
     brandButton: string
     theme: string // 'calm' | 'sky' | 'rose'
+    themeCustom: string // the admin's own theme colors (JSON); '' = the theme's own colors
     homeStrips: string // 'samples' | 'recent'
     // printing
     printEnabled: boolean
@@ -117,8 +118,20 @@ declare global {
     slotColor: string
     textColor: string
   }
+
+    // A picture (logo, event title) placed on a layout.
+  interface LayoutImage {
+    file: string // the stored PNG (in the frames folder)
+    x: number // center, in % of the paper width
+    y: number // center, in % of the paper height
+    size: number // width, in % of the paper width
+    rotation: number // degrees
+  }
+
   // How one layout looks: set by the admin.
   interface LayoutStyle {
+    frameColor?: string // adds a plain "Custom color" frame for this layout
+    images?: LayoutImage[] // logos / titles on the strip
     boxColor?: string // numbered boxes on the layout screen (default brand blue)
     price?: string // any text, for example "₱80"
     priceColor?: string // the price text color

@@ -51,8 +51,8 @@ function Router(): React.JSX.Element | null {
 
   // Colors for the chosen theme (the booth name and look live in the settings).
   useEffect(() => {
-    applyTheme(settings.theme)
-  }, [settings.theme])
+    applyTheme(settings.theme, settings.themeCustom)
+  }, [settings.theme, settings.themeCustom])
 
   // The area around the 1920x1080 design takes the screen's own background,
   // so it fills the whole window at any size.

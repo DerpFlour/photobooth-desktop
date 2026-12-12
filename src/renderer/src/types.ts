@@ -20,6 +20,7 @@ export type LayoutConfig = {
   pillColor?: string // the rounded label behind the price
   photoBorderWidth?: number // colored border around each photo (canvas pixels)
   photoBorderColor?: string
+  images?: LayoutImage[] // logos / event titles placed on the strip
 }
 
 // A frame/template. `overlays` maps a layout id to a transparent PNG file

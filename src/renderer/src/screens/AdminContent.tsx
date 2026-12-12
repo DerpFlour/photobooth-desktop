@@ -200,7 +200,8 @@ export function AdminContent(): React.JSX.Element {
             layoutEnabled,
             templateEnabled,
             templateCategories,
-            layoutOrder: content.layoutOrder.filter((id) => id !== l.id)
+            layoutOrder: content.layoutOrder.filter((id) => id !== l.id),
+            layoutStyles: Object.fromEntries(Object.entries(content.layoutStyles).filter(([id]) => id !== l.id))
           },
           `Deleted "${l.name}".`
         )

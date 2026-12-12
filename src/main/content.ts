@@ -67,13 +67,29 @@ function layoutStyles(v: unknown): Record<string, LayoutStyle> {
       if (typeof s.price === 'string' && s.price.trim()) style.price = s.price.trim().slice(0, 24)
       if (typeof s.priceColor === 'string') style.priceColor = colour(s.priceColor, '#ffffff')
       if (typeof s.pillColor === 'string') style.pillColor = colour(s.pillColor, '#0f2a5c')
-      const width = num(s.borderWidth, 0, 60, 0)
+      if (typeof s.frameColor === 'string') style.frameColor = colour(s.frameColor, '#ffffff')
+      if (Array.isArray(s.images)) {
+        const images: LayoutImage[] = []
+        for (const im of s.images.slice(0, 4)) {
+          if (!im || typeof im !== 'object') continue
+          const o = im as Record<string, unknown>
+          if (typeof o.file !== 'string' || !/^frame-[0-9a-f]{12}\.png$/.test(o.file)) continue
+          images.push({
+            file: o.file,
+            x: num(o.x, -50, 150, 50),
+            y: num(o.y, -50, 150, 50),
+            size: num(o.size, 2, 200, 40),
+            rotation: num(o.rotation, -180, 180, 0)
+          })
+        }
+        if (images.length > 0) style.images = images
+      }
+        const width = num(s.borderWidth, 0, 60, 0)
       if (width > 0) {
         style.borderWidth = width
         style.borderColor = colour(s.borderColor, '#ffffff')
       }
-      if (style.boxColor || style.price || style.borderWidth || style.priceColor || style.pillColor) out[key] = style
-    }
+      if (style.boxColor || style.price || style.borderWidth || style.priceColor || style.pillColor || style.frameColor || style.images) out[key] = style    }
   }
   return out
 }
@@ -188,11 +204,13 @@ function persist(): void {
   renameSync(temp, contentPath()) // a crash can't leave a half-written file
 }
 
-// Deletes frame pictures that no frame uses any more.
+// Deletes frame pictures that no frame or layout uses any more.
 function cleanFrames(): void {
   const dir = framesDir()
   if (!existsSync(dir)) return
   const keep = new Set(current.customTemplates.map((t) => t.file))
+  // Pictures placed on layouts (logos, titles) are kept too.
+  for (const style of Object.values(current.layoutStyles)) for (const im of style.images ?? []) keep.add(im.file)
   for (const name of readdirSync(dir)) {
     if (!keep.has(name)) rmSync(join(dir, name), { force: true })
   }

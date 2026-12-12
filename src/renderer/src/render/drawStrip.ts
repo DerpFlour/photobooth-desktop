@@ -9,6 +9,7 @@ export type StripAssets = {
   photoIds: string[] // used to remember processed photos
   frame: HTMLImageElement | null // the template's transparent PNG, if any
   stickers: Record<string, HTMLImageElement> // by sticker id
+  layoutImages?: Record<string, HTMLImageElement> // the layout's own logos / titles, by file
 }
 
 // "Cover" crop: the part of an image that fills a box of the given shape.
@@ -339,6 +340,20 @@ export function drawStrip(
     }
   }
 
+  // 4b. The layout's own pictures (logos, event titles), on top of the frame
+  for (const im of layout.images ?? []) {
+    const img = assets.layoutImages?.[im.file]
+    if (!img) continue
+    const w = (im.size / 100) * cw
+    const h = (w * img.naturalHeight) / img.naturalWidth
+    ctx.save()
+    ctx.translate((im.x / 100) * cw, (im.y / 100) * ch)
+    ctx.rotate((im.rotation * Math.PI) / 180)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(img, -w / 2, -h / 2, w, h)
+    ctx.restore()
+  }
+  
   // 5. Stickers in FRONT of the frame
   drawStickers(ctx, edit.stickers.filter((s) => s.aboveFrame), assets.stickers)
 }

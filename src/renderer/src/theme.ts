@@ -32,8 +32,39 @@ export const THEMES: Record<ThemeKey, { label: string; vars: Record<string, stri
   }
 }
 
-export function applyTheme(key: string): void {
-  const theme = THEMES[key as ThemeKey] ?? THEMES.calm
+// Every color the admin can change (Admin > Settings > Theme colors).
+export const THEME_COLORS: { name: string; label: string; hint?: string }[] = [
+  { name: '--primary', label: 'Button color', hint: 'The main buttons' },
+  { name: '--primary-2', label: 'Button color (second shade)', hint: 'The buttons fade from the first color to this one' },
+  { name: '--primary-dark', label: 'Titles & dark blue', hint: 'Headings and dark labels' },
+  { name: '--accent', label: 'Accent', hint: 'The small line under the booth name' },
+  { name: '--grad-a', label: 'Home background (top)' },
+  { name: '--grad-b', label: 'Home background (bottom)' },
+  { name: '--bg', label: 'Page background', hint: 'All the other screens' },
+  { name: '--card', label: 'Cards', hint: 'White boxes, like the layout cards' },
+  { name: '--text', label: 'Text' },
+  { name: '--muted', label: 'Light text' },
+  { name: '--border', label: 'Borders' },
+  { name: '--capture-bg', label: 'Camera screen background' }
+]
+
+// Reads the admin's own colors (only known names, only real colors).
+export function parseThemeCustom(json: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  try {
+    const raw = JSON.parse(json || '{}') as Record<string, unknown>
+    for (const [name, value] of Object.entries(raw)) {
+      if (THEME_COLORS.some((c) => c.name === name) && typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)) out[name] = value
+    }
+  } catch {
+    /* ignore: the theme's own colors are used */
+  }
+  return out
+}
+
+export const themeVars = (key: string): Record<string, string> => (THEMES[key as ThemeKey] ?? THEMES.calm).vars
+
+export function applyTheme(key: string, custom = ''): void {
   const style = document.documentElement.style
-  for (const [name, value] of Object.entries(theme.vars)) style.setProperty(name, value)
+  for (const [name, value] of Object.entries({ ...themeVars(key), ...parseThemeCustom(custom) })) style.setProperty(name, value)
 }

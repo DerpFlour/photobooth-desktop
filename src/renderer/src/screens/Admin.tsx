@@ -10,6 +10,7 @@ import { getLayoutById } from '../config/layouts'
 import { getTemplateById } from '../config/templates'
 import { printSession, printTestPage, saveSheetFor } from '../render/printing'
 import { PAPERS } from '../render/sheet'
+import { ThemeColors } from '../components/ThemeColors'
 import { THEMES } from '../theme'
 import { AdminCheck } from './AdminCheck'
 import { AdminContent } from './AdminContent'
@@ -301,6 +302,7 @@ function AdminPanel(): React.JSX.Element {
               options={Object.entries(THEMES).map(([value, t]) => ({ value, label: t.label }))}
               onChange={(v) => update({ theme: v })}
             />
+            <ThemeColors />
             <ChoiceRow
               label="Strips on the home screen sides"
               hint="Samples are designed examples. Recent shows guests' latest strips (strip layouts only)."
