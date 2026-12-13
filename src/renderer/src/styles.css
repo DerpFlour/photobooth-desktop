@@ -290,6 +290,8 @@ button { font: inherit; cursor: pointer; border: none; }
 .admin-body::-webkit-scrollbar { width: 18px; }
 .admin-body::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 9px; }
 .admin-body::-webkit-scrollbar-track { background: var(--border); border-radius: 9px; }
+.subtabs { position: sticky; top: -1px; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 0 16px; background: var(--bg); }
+.subtabs .chip { white-space: nowrap; font-size: 28px; padding: 14px 34px; }
 .admin-hint { font-size: 28px; color: var(--muted); margin: 0 0 18px; }
 .admin-grid { display: flex; flex-wrap: wrap; gap: 20px; }
 .session-card { background: #fff; border-radius: 26px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }

@@ -281,6 +281,12 @@ export function AdminContent(): React.JSX.Element {
   const stickerCats = allStickerCategories(content)
   const [newStickerCat, setNewStickerCat] = useState('')
   const [stickerFor, setStickerFor] = useState<(typeof STICKERS)[number] | null>(null)
+  const [section, setSection] = useState<'layouts' | 'frames' | 'stickers'>('layouts')
+
+  // Every section and screen opens at the top.
+  useEffect(() => {
+    document.querySelector('.admin-body')?.scrollTo({ top: 0 })
+  }, [view, section])
 
   const addStickerCategory = (): void => {
     const name = newStickerCat.trim().slice(0, 24)
@@ -380,6 +386,16 @@ export function AdminContent(): React.JSX.Element {
     <div>
       {note && <div className="notice" style={{ marginTop: 0, marginBottom: 12 }}>{note}</div>}
 
+      <div className="subtabs">
+        {(['layouts', 'frames', 'stickers'] as const).map((id) => (
+          <button key={id} className={`chip ${section === id ? 'on' : ''}`} onClick={() => setSection(id)}>
+            {id === 'layouts' ? 'Layouts' : id === 'frames' ? 'Frames' : 'Stickers'}
+          </button>
+        ))}
+      </div>
+
+      {section === 'layouts' && (
+        <>
       <h2 className="group-title" style={{ marginTop: 0 }}>Layouts</h2>
       <div className="row">
         <div className="row-text">
@@ -438,7 +454,12 @@ export function AdminContent(): React.JSX.Element {
         </div>
       ))}
 
-      <h2 className="group-title">Category order</h2>
+        </>
+      )}
+
+      {section === 'frames' && (
+        <>
+      <h2 className="group-title" style={{ marginTop: 0 }}>Category order</h2>
       <div className="row-hint" style={{ marginBottom: 10, fontSize: 24 }}>
         Guests see the category buttons in this order. Move one up to give it priority.
       </div>
@@ -488,7 +509,12 @@ export function AdminContent(): React.JSX.Element {
         )
       })}
 
-      <h2 className="group-title">Stickers</h2>
+        </>
+      )}
+
+      {section === 'stickers' && (
+        <>
+      <h2 className="group-title" style={{ marginTop: 0 }}>Stickers</h2>
       <div className="row">
         <div className="row-text">
           <div className="row-label">Show the Stickers menu to guests</div>
@@ -567,6 +593,8 @@ export function AdminContent(): React.JSX.Element {
         )
       })}
 
+        </>
+      )}
       {stickerFor && (
         <CategoryPicker
           name={stickerFor.name}

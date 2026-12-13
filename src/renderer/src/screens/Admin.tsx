@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/Button'
 import { Confirm } from '../components/Confirm'
 import { Overlay } from '../components/Overlay'
@@ -27,6 +27,14 @@ let failedAttempts = 0
 let lockedUntil = 0
 
 type Tab = 'sessions' | 'content' | 'storage' | 'check' | 'settings'
+type SettingsTab = 'look' | 'camera' | 'online' | 'printing' | 'system'
+const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
+  { id: 'look', label: 'Look & text' },
+  { id: 'camera', label: 'Camera & clip' },
+  { id: 'online', label: 'Online' },
+  { id: 'printing', label: 'Printing' },
+  { id: 'system', label: 'System' }
+]
 
 export function Admin({ initiallyUnlocked }: { initiallyUnlocked: boolean }): React.JSX.Element {
   const [unlocked, setUnlocked] = useState(initiallyUnlocked)
@@ -100,6 +108,13 @@ function AdminPanel(): React.JSX.Element {
   const [pinStep, setPinStep] = useState<null | 'new' | 'confirm'>(null)
   const [pinFirst, setPinFirst] = useState('')
   const [pinMsg, setPinMsg] = useState('')
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('look')
+  const bodyRef = useRef<HTMLDivElement>(null)
+
+  // Every tab (and sub-tab) opens at the top.
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 })
+  }, [tab, settingsTab])
 
   const refresh = useCallback(async () => {
     try {
@@ -229,7 +244,7 @@ function AdminPanel(): React.JSX.Element {
         <Button label="Exit" variant="secondary" onClick={() => nav.go({ name: 'home' })} style={{ minWidth: 0, padding: '18px 48px' }} />
       </div>
 
-      <div className="admin-body">
+      <div className="admin-body" ref={bodyRef}>
         {error && <div className="warn">Could not load: {error}</div>}
 
         {/* ------------- SESSIONS ------------- */}
@@ -287,10 +302,20 @@ function AdminPanel(): React.JSX.Element {
         {tab === 'settings' && (
           <div>
             {settings.adminPin === '1234' && (
-              <div className="warn">The admin PIN is still the default (1234). Please change it under Security below.</div>
+              <div className="warn">The admin PIN is still the default (1234). Please change it under Settings → System → Security.</div>
             )}
             {notice && <div className="notice" style={{ marginTop: 0, marginBottom: 12 }}>{notice}</div>}
 
+            <div className="subtabs">
+              {SETTINGS_TABS.map((t) => (
+                <button key={t.id} className={`chip ${settingsTab === t.id ? 'on' : ''}`} onClick={() => setSettingsTab(t.id)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {settingsTab === 'look' && (
+              <>
             <h2 className="group-title">Branding</h2>
             <TextRow label="Booth name" hint="The logo on the home screen" value={settings.brandName} placeholder="Click" onSave={(v) => update({ brandName: v || 'Click' })} />
             <TextRow label="Instructions" hint="The line under the logo" value={settings.brandInstructions} onSave={(v) => update({ brandInstructions: v })} />
@@ -311,6 +336,11 @@ function AdminPanel(): React.JSX.Element {
               onChange={(v) => update({ homeStrips: v })}
             />
 
+              </>
+            )}
+
+            {settingsTab === 'camera' && (
+              <>
             <h2 className="group-title">Capture</h2>
             <div className="row">
               <div className="row-text">
@@ -331,6 +361,11 @@ function AdminPanel(): React.JSX.Element {
             <NumberRow label="Pause on the finished strip" hint="Shown at the end of each loop" value={settings.gifHoldSeconds} min={0} max={5} step={1} unit=" s" onChange={(v) => update({ gifHoldSeconds: v })} />
             <NumberRow label="Largest clip file" hint="Bigger clips are automatically made smaller so phones download them quickly" value={settings.gifMaxMB} min={2} max={14} step={1} unit=" MB" onChange={(v) => update({ gifMaxMB: v })} />
               
+              </>
+            )}
+
+            {settingsTab === 'online' && (
+              <>
             <h2 className="group-title">Online sharing (QR code)</h2>
             <ToggleRow label="Show a QR code so guests can download their photos" hint="Needs the website address and booth key below" value={settings.cloudEnabled} onChange={(v) => update({ cloudEnabled: v })} />
             <TextRow label="Website address" hint="From Vercel, for example https://photobooth-gallery-lac.vercel.app" value={settings.cloudBaseUrl} placeholder="https://your-site.vercel.app" onSave={(v) => update({ cloudBaseUrl: v })} />
@@ -371,6 +406,11 @@ function AdminPanel(): React.JSX.Element {
               </button>
             </div>
 
+              </>
+            )}
+
+            {settingsTab === 'printing' && (
+              <>
             <h2 className="group-title">Printing</h2>
             <ToggleRow label="Guests can print" hint="Shows a Print button on the result screen" value={settings.printEnabled} onChange={(v) => update({ printEnabled: v })} />
             <div className="row">
@@ -424,6 +464,11 @@ function AdminPanel(): React.JSX.Element {
             <NumberRow label="JPEG quality" value={settings.exportQuality} min={70} max={100} step={5} onChange={(v) => update({ exportQuality: v })} />
             <NumberRow label="Resolution multiplier" hint="1 = 300 dpi. 2 doubles the size (frame art gets softer)" value={settings.exportScale} min={1} max={2} step={1} unit="×" onChange={(v) => update({ exportScale: v })} />
 
+              </>
+            )}
+
+            {settingsTab === 'system' && (
+              <>
             <h2 className="group-title">Kiosk</h2>
             <ToggleRow label="Fullscreen" hint="Also: F11 on the keyboard" value={settings.fullscreen} onChange={(v) => update({ fullscreen: v })} />
             <NumberRow label="Reset to home after" hint="0 = never" value={settings.idleTimeoutSeconds} min={0} max={600} step={15} unit=" s" onChange={(v) => update({ idleTimeoutSeconds: v })} />
@@ -459,6 +504,8 @@ function AdminPanel(): React.JSX.Element {
                 Change PIN
               </button>
             </div>
+              </>
+            )}
           </div>
         )}
       </div>
