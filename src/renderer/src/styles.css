@@ -48,6 +48,14 @@ button { font: inherit; cursor: pointer; border: none; }
   align-items: center; justify-content: center; gap: 16px;
   font-size: 40px; font-weight: 800; color: var(--primary-dark); text-align: center; padding: 80px;
 }
+
+.loader { display: flex; gap: 18px; margin-bottom: 24px; }
+.loader span { width: 34px; height: 34px; border-radius: 50%; background: var(--primary); animation: loader-bounce 1s infinite ease-in-out; }
+.loader span:nth-child(2) { animation-delay: 0.15s; }
+.loader span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes loader-bounce { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
+.loading-gif { max-width: 560px; max-height: 440px; margin-bottom: 24px; border-radius: 24px; }
+
 .center-msg p { font-size: 26px; font-weight: 400; color: var(--text); margin: 0; max-width: 1200px; }
 
 .muted { color: var(--muted); }
@@ -399,8 +407,8 @@ input { user-select: text; -webkit-user-select: text; }
   line-height: 1;
   letter-spacing: 0.06em;
   text-indent: 0.06em;
-  font-family: 'Yipes', 'Segoe UI', system-ui, sans-serif;
-  font-weight: 300;
+  font-family: 'WAGHU', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 200;
   color: var(--primary-dark); 
   white-space: nowrap;
 
@@ -424,7 +432,7 @@ input { user-select: text; -webkit-user-select: text; }
   }
 }
 .brand-rule { width: 96px; height: 4px; border-radius: 4px; margin: 34px 0 32px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
-.brand-instructions { margin: 0 0 40px; max-width: 1000px; font-family: 'Yipes', system-ui, sans-serif; font-size: 46px; line-height: 1.45; font-weight: 400; color: var(--muted); }.hero-btn {
+.brand-instructions { margin: 0 0 40px; max-width: 1000px; font-family: 'WAGHU', system-ui, sans-serif; font-size: 46px; line-height: 1.45; font-weight: 100; color: var(--muted); }.hero-btn {
   padding: 38px 120px; border-radius: 999px; font-size: 58px; font-weight: 600; color: #fff;
   background: linear-gradient(135deg, var(--primary), var(--primary-2));
   box-shadow: 0 20px 44px rgba(37, 99, 201, 0.28); transition: transform 0.12s, box-shadow 0.12s;

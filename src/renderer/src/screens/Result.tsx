@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { playSound, startLoop, stopLoop } from '../audio'
 import { Button } from '../components/Button'
 import { QrCode } from '../components/QrCode'
 import { fileUrl } from '../config/assets'
@@ -61,6 +62,7 @@ export function Result(): React.JSX.Element | null {
       return
     }
     let alive = true
+    startLoop('loading') // plays until the strip is ready
     const step = (s: string): void => {
       if (alive) setState({ status: 'saving', step: s })
     }
@@ -129,9 +131,14 @@ export function Result(): React.JSX.Element | null {
           urlRef.current = URL.createObjectURL(new Blob([gif], { type: 'image/gif' }))
           setGifUrl(urlRef.current)
         }
-        if (alive) setState({ status: 'done', record, ms: Math.round(performance.now() - started) })
+        if (alive) {
+          stopLoop('loading')
+          playSound('done')
+          setState({ status: 'done', record, ms: Math.round(performance.now() - started) })
+        }
       } catch (e) {
         console.error('[save] failed', e)
+        stopLoop('loading')
         if (alive) setState({ status: 'error', message: e instanceof Error ? e.message : String(e) })
       } finally {
         bitmaps.forEach((b) => b?.close())
@@ -139,6 +146,7 @@ export function Result(): React.JSX.Element | null {
     })()
     return () => {
       alive = false
+      stopLoop('loading')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -183,8 +191,16 @@ export function Result(): React.JSX.Element | null {
     return (
       <div className="screen">
         <div className="center-msg">
-          Creating your photo strip…
-          <p>{state.step}</p>
+          {settings.loadingGif ? (
+            <img className="loading-gif" src={fileUrl(`media/${settings.loadingGif}`)} alt="" />
+          ) : (
+            <div className="loader">
+              <span />
+              <span />
+              <span />
+            </div>
+          )}
+          {settings.loadingText || 'Creating your photo strip…'}
         </div>
       </div>
     )

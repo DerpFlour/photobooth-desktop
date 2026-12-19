@@ -30,6 +30,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   brandButton: 'Take pictures',
   theme: 'calm', // calm | sky | rose
   themeCustom: '', // the admin's own theme colors (JSON); '' = the theme's own colors 
+  // sound and the loading screen
+  soundEnabled: true,
+  soundVolume: 70, // 0-100
+  soundFiles: '', // the admin's own sounds (JSON: event -> file, or 'off'); '' = the built-in sounds
+  loadingGif: '', // the admin's loading animation (a file in the media folder); '' = the built-in one
+  loadingText: 'Creating your photo strip…',
   homeStrips: 'samples', // 'samples' = designed examples, 'recent' = guests' latest strips
   // printing
   printEnabled: true,

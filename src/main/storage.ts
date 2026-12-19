@@ -39,11 +39,12 @@ const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 // Turns a stored relative path into a real file path, but ONLY inside the
 // sessions folder. Anything else returns null (blocks "../" tricks).
 export const framesDir = (): string => join(userRoot(), 'frames')
+export const mediaDir = (): string => join(userRoot(), 'media') // sounds and the loading animation
 
 export function resolveSessionFile(relativePath: string): string | null {
   const full = normalize(join(userRoot(), relativePath))
-  // Only the sessions folder and the imported-frames folder can be read.
-  const allowed = full.startsWith(sessionsDir() + sep) || full.startsWith(framesDir() + sep)
+  // Only the sessions, imported-frames and media folders can be read.
+  const allowed = full.startsWith(sessionsDir() + sep) || full.startsWith(framesDir() + sep) || full.startsWith(mediaDir() + sep)
   return allowed ? full : null
 }
 

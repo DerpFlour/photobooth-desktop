@@ -10,6 +10,8 @@ import { getLayoutById } from '../config/layouts'
 import { getTemplateById } from '../config/templates'
 import { printSession, printTestPage, saveSheetFor } from '../render/printing'
 import { PAPERS } from '../render/sheet'
+import { LoadingScreenRows } from '../components/LoadingScreenRows'
+import { SoundRows } from '../components/SoundRows'
 import { ThemeColors } from '../components/ThemeColors'
 import { THEMES } from '../theme'
 import { AdminCheck } from './AdminCheck'
@@ -27,10 +29,11 @@ let failedAttempts = 0
 let lockedUntil = 0
 
 type Tab = 'sessions' | 'content' | 'storage' | 'check' | 'settings'
-type SettingsTab = 'look' | 'camera' | 'online' | 'printing' | 'system'
+type SettingsTab = 'look' | 'camera' | 'sound' | 'online' | 'printing' | 'system'
 const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: 'look', label: 'Look & text' },
   { id: 'camera', label: 'Camera & clip' },
+  { id: 'sound', label: 'Sound' },
   { id: 'online', label: 'Online' },
   { id: 'printing', label: 'Printing' },
   { id: 'system', label: 'System' }
@@ -335,6 +338,7 @@ function AdminPanel(): React.JSX.Element {
               options={[{ value: 'samples', label: 'Samples' }, { value: 'recent', label: 'Recent' }]}
               onChange={(v) => update({ homeStrips: v })}
             />
+            <LoadingScreenRows />
 
               </>
             )}
@@ -504,6 +508,19 @@ function AdminPanel(): React.JSX.Element {
                 Change PIN
               </button>
             </div>
+              </>
+            )}
+
+            {settingsTab === 'sound' && (
+              <>
+                <h2 className="group-title">Sound effects</h2>
+                <ToggleRow label="Play sounds" hint="Switch off to keep the booth silent" value={settings.soundEnabled} onChange={(v) => update({ soundEnabled: v })} />
+                <NumberRow label="Volume" value={settings.soundVolume} min={0} max={100} step={10} unit=" %" onChange={(v) => update({ soundVolume: v })} />
+                <h2 className="group-title">Sounds</h2>
+                <div className="row-hint" style={{ marginBottom: 10, fontSize: 24 }}>
+                  Every sound has a built-in version. Press Test to hear it, choose your own MP3, WAV or OGG file (up to 8 MB), or switch one off.
+                </div>
+                <SoundRows />
               </>
             )}
           </div>

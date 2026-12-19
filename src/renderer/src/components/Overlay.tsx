@@ -1,4 +1,5 @@
-import { ReactNode } from 'react'
+import { ReactNode, useEffect } from 'react'
+import { playSound } from '../audio'
 import { createPortal } from 'react-dom'
 import { useStageScale } from './Stage'
 
@@ -17,6 +18,9 @@ type Props = {
 // the same scale and position as the rest of the design.
 export function Overlay({ children, background = 'rgba(0, 0, 0, 0.88)', zIndex = 1000, onClick, onPointerDown }: Props): React.JSX.Element {
   const scale = useStageScale()
+  useEffect(() => {
+    playSound('popup') // a message or question box appeared
+  }, [])
   return createPortal(
     <div className="overlay" style={{ background, zIndex }} onClick={onClick} onPointerDown={onPointerDown}>
       <div className="overlay-content" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>

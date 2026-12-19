@@ -29,6 +29,12 @@ declare global {
     brandButton: string
     theme: string // 'calm' | 'sky' | 'rose'
     themeCustom: string // the admin's own theme colors (JSON); '' = the theme's own colors
+    // sound and the loading screen
+    soundEnabled: boolean
+    soundVolume: number // 0-100
+    soundFiles: string // the admin's own sounds (JSON: event -> file, or 'off'); '' = the built-in sounds
+    loadingGif: string // the admin's loading animation (a file in the media folder); '' = the built-in one
+    loadingText: string // the line on the loading screen    
     homeStrips: string // 'samples' | 'recent'
     // printing
     printEnabled: boolean
@@ -262,6 +268,8 @@ declare global {
     appExportSessions(): Promise<{ ok: boolean; message: string }>
     exportAllSessions(): Promise<{ ok: boolean; message: string }>
     listFonts(): Promise<string[]>
+    mediaPick(kind: 'sound' | 'loading', key: string): Promise<{ file: string | null; error?: string }>
+    mediaRemove(file: string): Promise<void>
     importSessions(uploadOnline: boolean): Promise<{ ok: boolean; message: string }>
   }
 

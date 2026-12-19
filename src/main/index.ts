@@ -35,6 +35,7 @@ import {
 } from './storage'
 import { appInfo, applyRuntimeSettings, exportSessions, openFolder } from './system'
 import { listFonts } from './fonts'
+import { pickMedia, removeMedia } from './media'
 import { exportForTransfer, importFromFolder } from './transfer'
 
 // The installed app and "npm run dev" use the SAME data folder, so your photos,
@@ -84,8 +85,7 @@ function createWindow(): void {
     title: 'Photo Booth',
     backgroundColor: '#F3F8FF',
     autoHideMenuBar: true,
-    webPreferences: { preload, sandbox: false, contextIsolation: true, nodeIntegration: false }
-  })
+    webPreferences: { preload, sandbox: false, contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' }  })
 
   win.once('ready-to-show', () => {
     win?.show()
@@ -329,6 +329,8 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('app:exportSessions', () => exportSessions(win))
     ipcMain.handle('sessions:exportAll', () => exportForTransfer(win))
     ipcMain.handle('fonts:list', () => listFonts())
+    ipcMain.handle('media:pick', (_e, kind: 'sound' | 'loading', key: string) => pickMedia(win, kind, key))
+    ipcMain.handle('media:remove', (_e, file: string) => removeMedia(file))
     ipcMain.handle('sessions:import', (_e, uploadOnline: boolean) => importFromFolder(win, !!uploadOnline))
 
     createWindow()

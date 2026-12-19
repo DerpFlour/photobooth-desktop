@@ -1,4 +1,5 @@
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
+import { configureSound, playSound } from './audio'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { IdleWatcher } from './components/IdleWatcher'
 import { Stage } from './components/Stage'
@@ -23,7 +24,7 @@ import { TemplateSelect } from './screens/TemplateSelect'
 const REQUIRED_API = [
   'cloudShare', 'cloudStatus', 'cloudTest', 'cloudQueue', 'cloudRetry',
   'listPrinters', 'printSheet', 'readSessionFile', 'saveSheetFile',
-  'contentGet', 'contentSet', 'contentPickPng', 'contentStoreFrame', 'contentSaveGuide',
+  'contentGet', 'contentSet', 'contentPickPng', 'contentStoreFrame', 'contentSaveGuide', 'mediaPick', 'mediaRemove',
   'appInfo', 'appLog', 'appOpenFolder', 'appRestart', 'appExit', 'appExportSessions'
 ] as const
 
@@ -54,6 +55,27 @@ function Router(): React.JSX.Element | null {
     applyTheme(settings.theme, settings.themeCustom)
   }, [settings.theme, settings.themeCustom])
 
+  // Sound effects: the admin's volume and sounds, a tap sound for every button,
+  // and a sound when the booth moves to another screen.
+  useEffect(() => {
+    configureSound(settings)
+  }, [settings.soundEnabled, settings.soundVolume, settings.soundFiles]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const onPress = (e: PointerEvent): void => {
+      const button = (e.target as HTMLElement | null)?.closest('button')
+      if (button && !(button as HTMLButtonElement).disabled) playSound('click')
+    }
+    document.addEventListener('pointerdown', onPress, true)
+    return () => document.removeEventListener('pointerdown', onPress, true)
+  }, [])
+
+  const lastScreen = useRef(screen.name)
+  useEffect(() => {
+    if (lastScreen.current !== screen.name) playSound('screen')
+    lastScreen.current = screen.name
+  }, [screen.name])
+    
   // The area around the 1920x1080 design takes the screen's own background,
   // so it fills the whole window at any size.
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { playSound } from '../audio'
 import { Button } from '../components/Button'
 import { getLayoutById } from '../config/layouts'
 import { frameBudget, ShotRecorder } from '../render/clip'
@@ -92,6 +93,7 @@ export function Capture({ retake }: { retake?: number }): React.JSX.Element | nu
         // Countdown: 3, 2, 1
         for (let s = settings.countdownSeconds; s >= 1; s--) {
           setCount(s)
+          playSound('tick')
           await sleep(1000)
           if (cancelled.current) return
         }
@@ -104,6 +106,7 @@ export function Capture({ retake }: { retake?: number }): React.JSX.Element | nu
         const footage = recorder ? recorder.take() : null
 
         // Flash + take the picture
+        playSound('shutter')
         setFlashKey((k) => k + 1)
         const photo = await grab(settings.mirrorPhotos)
         if (cancelled.current) {
