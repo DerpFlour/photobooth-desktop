@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getLayoutById } from '../config/layouts'
+import { defaultOrder, Order, PaymentMethod } from '../config/order'
 import { ClipShots } from '../render/clip'
 import { clearSlotCache } from '../render/drawStrip'
 import { Adjustments, CapturedPhoto, EditState, StickerInstance } from '../types'
@@ -13,10 +14,14 @@ type SessionState = {
   sessionId: string | null // one per guest session; names its saved folder
   layoutId: string | null
   templateId: string | null
+  order: Order // copies and magnets the guest asked for
+  payment: PaymentMethod | null // how the guest said they would pay
   photos: (CapturedPhoto | null)[] // one per slot, in slot order; null = not taken yet
   edit: EditState
   clipShots: ClipShots // behind-the-scenes footage by photo id (memory only)
   chooseLayout: (id: string) => void
+  setOrder: (order: Order) => void
+  setPayment: (method: PaymentMethod | null) => void
   chooseTemplate: (id: string) => void
   setPhoto: (index: number, photo: CapturedPhoto) => void
   swapPhotos: (a: number, b: number) => void
@@ -43,6 +48,8 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [layoutId, setLayoutId] = useState<string | null>(null)
   const [templateId, setTemplateId] = useState<string | null>(null)
+  const [order, setOrder] = useState<Order>({ copies: 1, magnets: 0 })
+  const [payment, setPayment] = useState<PaymentMethod | null>(null)
   const [photos, setPhotos] = useState<(CapturedPhoto | null)[]>([])
   const [edit, setEdit] = useState<EditState>(DEFAULT_EDIT)
   const [clipShots, setClipShots] = useState<ClipShots>({})
@@ -58,15 +65,21 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
       sessionId,
       layoutId,
       templateId,
+      order,
+      payment,
       photos,
       edit,
       clipShots,
+      setOrder,
+      setPayment,
       chooseLayout: (id) => {
         release(photosRef.current)
         clearSlotCache()
         setSessionId(newSessionId())
         setLayoutId(id)
         setTemplateId(null)
+        setOrder(defaultOrder(getLayoutById(id)))
+        setPayment(null)
         setPhotos(Array(getLayoutById(id)?.photoCount ?? 0).fill(null))
         setEdit(DEFAULT_EDIT) // sticker positions depend on the layout
         setClipShots({})
@@ -144,12 +157,14 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
         setSessionId(null)
         setLayoutId(null)
         setTemplateId(null)
+        setOrder({ copies: 1, magnets: 0 })
+        setPayment(null)
         setPhotos([])
         setEdit(DEFAULT_EDIT)
         setClipShots({})
       }
     }),
-    [sessionId, layoutId, templateId, photos, edit, clipShots]
+    [sessionId, layoutId, templateId, order, payment, photos, edit, clipShots]
   )
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

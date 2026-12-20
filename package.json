@@ -1,6 +1,6 @@
 {
   "name": "triple-take-photobooth",
-  "version": "1.0.9",
+  "version": "1.0.12",
   "description": "Triple Take Photobooth",
   "main": "./out/main/index.js",
   "author": "example.com",

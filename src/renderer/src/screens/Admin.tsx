@@ -11,7 +11,9 @@ import { getTemplateById } from '../config/templates'
 import { printSession, printTestPage, saveSheetFor } from '../render/printing'
 import { PAPERS } from '../render/sheet'
 import { LoadingScreenRows } from '../components/LoadingScreenRows'
+import { PaymentRows } from '../components/PaymentRows'
 import { SoundRows } from '../components/SoundRows'
+import { formatMoney } from '../config/order'
 import { ThemeColors } from '../components/ThemeColors'
 import { THEMES } from '../theme'
 import { AdminCheck } from './AdminCheck'
@@ -29,11 +31,12 @@ let failedAttempts = 0
 let lockedUntil = 0
 
 type Tab = 'sessions' | 'content' | 'storage' | 'check' | 'settings'
-type SettingsTab = 'look' | 'camera' | 'sound' | 'online' | 'printing' | 'system'
+type SettingsTab = 'look' | 'camera' | 'sound' | 'prices' | 'online' | 'printing' | 'system'
 const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: 'look', label: 'Look & text' },
   { id: 'camera', label: 'Camera & clip' },
   { id: 'sound', label: 'Sound' },
+  { id: 'prices', label: 'Copies & prices' },
   { id: 'online', label: 'Online' },
   { id: 'printing', label: 'Printing' },
   { id: 'system', label: 'System' }
@@ -265,6 +268,7 @@ function AdminPanel(): React.JSX.Element {
                     {new Date(s.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
                     {s.cloud ? (s.cloud.status === 'ready' ? ' · online' : ` · ${s.cloud.status}`) : ''}
                   </span>
+                  {s.amount ? <span className={`pay-badge ${s.paid ? 'ok' : 'due'}`}>{s.paid ? 'Paid' : 'Unpaid'}</span> : null}
                 </button>
               ))}
             </div>
@@ -511,6 +515,23 @@ function AdminPanel(): React.JSX.Element {
               </>
             )}
 
+            {settingsTab === 'prices' && (
+              <>
+                <h2 className="group-title">Copies &amp; magnets</h2>
+                <ToggleRow label="Ask guests for copies and magnets" hint="Adds the &quot;How many copies?&quot; screen after the layout. Switch off to skip it" value={settings.askCopies} onChange={(v) => update({ askCopies: v })} />
+                <TextRow label="Currency symbol" value={settings.currencySymbol} placeholder="₱" onSave={(v) => update({ currencySymbol: v || '₱' })} />
+                <NumberRow label="Most prints a guest can order" hint="A strip layout gives 2 strips per print" value={settings.maxSheets} min={1} max={20} step={1} onChange={(v) => update({ maxSheets: v })} />
+                <h2 className="group-title">Prices</h2>
+                <div className="row-hint" style={{ marginBottom: 10, fontSize: 24 }}>
+                  The price of the first print is set per layout: Content → Layouts → Edit → Price label tab → &quot;Price amount&quot;.
+                </div>
+                <NumberRow label="Each extra print" hint="Shown on the copies screen as Copies (+price additional)" value={settings.extraPrintPrice} min={0} max={5000} step={5} onChange={(v) => update({ extraPrintPrice: v })} />
+                <ToggleRow label="Offer a magnet" value={settings.magnetEnabled} onChange={(v) => update({ magnetEnabled: v })} />
+                <NumberRow label="Magnet add-on (per print)" hint="Each print that gets a magnet. A strip print makes 2 magnet strips" value={settings.magnetPrice} min={0} max={5000} step={5} onChange={(v) => update({ magnetPrice: v })} />
+                <PaymentRows />
+              </>
+            )}
+
             {settingsTab === 'sound' && (
               <>
                 <h2 className="group-title">Sound effects</h2>
@@ -549,12 +570,54 @@ function AdminPanel(): React.JSX.Element {
             {selected.width}×{selected.height}px · {fmt(selected.bytes)}
             {selected.gifPath ? ' · with clip' : ''}
             {selected.originalsKept ? ' (originals kept)' : ''}
+            {selected.copies !== undefined ? ` · ${selected.copies} ${selected.copies === 1 ? 'copy' : 'copies'}` : ''}
+            {selected.magnets ? ` · ${selected.magnets} ${selected.magnets === 1 ? 'magnet' : 'magnets'}` : ''}
+            {selected.amount ? ` · ${formatMoney(selected.amount, settings.currencySymbol)}` : ''}
+            {selected.payment ? ` · pays by ${selected.paymentName ?? (selected.payment === 'qr' ? 'QR' : 'cash')}` : ''}
+            {selected.amount ? (selected.paid ? ' · PAID' : ' · not paid yet') : ''}
             {selected.cloud ? ` · online: ${selected.cloud.status}` : ''}
             {selected.cloud?.error ? ` (${selected.cloud.error})` : ''}
           </div>
+          {selected.paymentRef && (
+            <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0 10px' }}>
+              <img src={fileUrl(selected.paymentRef, selected.paidAt ?? selected.createdAt)} alt="Payment reference" style={{ height: 170, borderRadius: 14, border: '4px solid var(--border)' }} />
+            </div>
+          )}
           {printNote && <div className="modal-text">{printNote}</div>}
           <div className="modal-buttons">
             <Button label="Close" variant="secondary" onClick={() => setSelected(null)} />
+            {!!selected.amount && (
+              <Button
+                label={selected.paid ? 'Mark as not paid' : 'Mark as paid'}
+                variant={selected.paid ? 'secondary' : 'primary'}
+                onClick={async () => {
+                  const rec = await window.api.sessionSetPaid(selected.id, !selected.paid)
+                  if (rec) setSelected(rec)
+                  await refresh()
+                }}
+              />
+            )}
+            <Button
+              label={selected.paymentRef ? 'Replace reference picture' : 'Add reference picture'}
+              variant="secondary"
+              onClick={async () => {
+                const res = await window.api.sessionAttachRef(selected.id)
+                if (res.error) setPrintNote(res.error)
+                if (res.record) setSelected(res.record)
+                await refresh()
+              }}
+            />
+            {selected.paymentRef && (
+              <Button
+                label="Remove reference"
+                variant="secondary"
+                onClick={async () => {
+                  const rec = await window.api.sessionRemoveRef(selected.id)
+                  if (rec) setSelected(rec)
+                  await refresh()
+                }}
+              />
+            )}
             <Button label="Show file" variant="secondary" onClick={() => window.api.showInFolder(selected.stripPath)} />
             <Button
               label={printBusy ? 'Printing…' : 'Print'}

@@ -3,16 +3,20 @@ import { Button } from '../components/Button'
 import { LayoutPreview } from '../components/LayoutPreview'
 import { SwipeRow } from '../components/SwipeRow'
 import { getLayoutById } from '../config/layouts'
+import { needsPayment } from '../config/order'
 import { categoriesOf, getTemplateById, getTemplatesForLayout, orderByCategory, sortCategories } from '../config/templates'
 import { getContent } from '../state/content'
 import { useNav } from '../state/nav'
 import { useSession } from '../state/session'
+import { useSettings } from '../state/settings'
 
 export function TemplateSelect(): React.JSX.Element | null {
   const nav = useNav()
-  const { layoutId, templateId, chooseTemplate } = useSession()
+  const { layoutId, templateId, order, chooseTemplate } = useSession()
+  const { settings } = useSettings()
   const [category, setCategory] = useState('All')
   const layout = getLayoutById(layoutId)
+  const toPayment = needsPayment(layout, order, settings) // a payment screen comes before the photos
 
   // Safety: if someone lands here without a layout, go home.
   useEffect(() => {
@@ -72,8 +76,12 @@ export function TemplateSelect(): React.JSX.Element | null {
       </div>
 
       <div className="footer">
-        <Button label="Back" variant="secondary" onClick={() => nav.go({ name: 'layout' })} />
-        <Button label="Start Photos" disabled={!selected} onClick={() => nav.go({ name: 'capture' })} />
+        <Button label="Back" variant="secondary" onClick={() => nav.go({ name: settings.askCopies ? 'copies' : 'layout' })} />
+        <Button
+          label={toPayment ? 'Next' : 'Start Photos'}
+          disabled={!selected}
+          onClick={() => nav.go({ name: toPayment ? 'payment' : 'capture' })}
+        />
       </div>
     </div>
   )

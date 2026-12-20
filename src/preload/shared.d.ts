@@ -35,6 +35,22 @@ declare global {
     soundFiles: string // the admin's own sounds (JSON: event -> file, or 'off'); '' = the built-in sounds
     loadingGif: string // the admin's loading animation (a file in the media folder); '' = the built-in one
     loadingText: string // the line on the loading screen    
+    // copies, magnets and prices
+    askCopies: boolean // false = skip the "how many copies" screen
+    currencySymbol: string
+    extraPrintPrice: number // each extra print (for a strip: each extra sheet of 2 strips)
+    magnetEnabled: boolean
+    magnetPrice: number // each magnet
+    maxSheets: number // the most sheets a guest can order
+    // payment
+    askPayment: boolean // false = no payment screen
+    payCashEnabled: boolean
+    payQrEnabled: boolean
+    paymentQrFile: string // the QR picture (a file in the media folder); '' = none
+    paymentQrNote: string // shown under the QR, for example the account name
+    paymentCashNote: string // shown when the guest pays cash
+    paymentQrOptions: string // the QR options (JSON: GCash, Maya...); '' = the starting list
+    paymentCashIcon: string // an optional picture for cash (a file in the media folder)
     homeStrips: string // 'samples' | 'recent'
     // printing
     printEnabled: boolean
@@ -140,6 +156,7 @@ declare global {
     images?: LayoutImage[] // logos / titles on the strip
     boxColor?: string // numbered boxes on the layout screen (default brand blue)
     price?: string // any text, for example "₱80"
+    amount?: number // the price as a number, to add up totals (undefined = use the number in the label)
     priceColor?: string // the price text color
     pillColor?: string // the rounded label behind the price
     borderWidth?: number // colored border around each photo, in print pixels
@@ -206,6 +223,14 @@ declare global {
     bytes: number // total size of all this session's files
     photoCount: number
     originalsKept: boolean
+    copies?: number // strips or prints ordered
+    magnets?: number // magnets ordered
+    amount?: number // the total price at the time
+    payment?: 'cash' | 'qr' // how the guest said they would pay
+    paid?: boolean // ticked by the admin
+    paidAt?: number
+    paymentName?: string // for example "GCash"
+    paymentRef?: string // a reference picture (for example a payment screenshot)
   }
 
   // What the screen sends to be saved.
@@ -220,6 +245,11 @@ declare global {
     strip: ArrayBuffer
     gif?: ArrayBuffer // the behind-the-scenes clip
     originals: ArrayBuffer[] // full-size photos (empty unless "keep originals" is on)
+    copies?: number
+    magnets?: number
+    amount?: number
+    payment?: 'cash' | 'qr'
+    paymentName?: string
   }
 
   interface StorageSummary {
@@ -268,8 +298,11 @@ declare global {
     appExportSessions(): Promise<{ ok: boolean; message: string }>
     exportAllSessions(): Promise<{ ok: boolean; message: string }>
     listFonts(): Promise<string[]>
-    mediaPick(kind: 'sound' | 'loading', key: string): Promise<{ file: string | null; error?: string }>
+    mediaPick(kind: 'sound' | 'loading' | 'qr' | 'icon', key: string): Promise<{ file: string | null; error?: string }>
     mediaRemove(file: string): Promise<void>
+    sessionSetPaid(id: string, paid: boolean): Promise<SessionRecord | null>
+    sessionAttachRef(id: string): Promise<{ record: SessionRecord | null; error?: string }>
+    sessionRemoveRef(id: string): Promise<SessionRecord | null>
     importSessions(uploadOnline: boolean): Promise<{ ok: boolean; message: string }>
   }
 

@@ -4,6 +4,8 @@ import { Button } from '../components/Button'
 import { QrCode } from '../components/QrCode'
 import { fileUrl } from '../config/assets'
 import { getLayoutById } from '../config/layouts'
+import { orderPrice } from '../config/order'
+import { activeMethods } from '../config/payment'
 import { getTemplateById } from '../config/templates'
 import { canvasToBlob, drawStrip } from '../render/drawStrip'
 import { renderClipGif } from '../render/gif'
@@ -34,7 +36,7 @@ const statusText = (c: CloudInfo): string =>
 export function Result(): React.JSX.Element | null {
   const nav = useNav()
   const { settings } = useSettings()
-  const { sessionId, layoutId, templateId, photos, edit, clipShots, resetSession } = useSession()
+  const { sessionId, layoutId, templateId, order, payment, photos, edit, clipShots, resetSession } = useSession()
   const [state, setState] = useState<State>({ status: 'saving', step: 'Rendering at full resolution' })
   const [gifUrl, setGifUrl] = useState<string | null>(null) // the clip, shown beside the strip
   const [clipNote, setClipNote] = useState('')
@@ -114,6 +116,7 @@ export function Result(): React.JSX.Element | null {
         }
 
         step('Saving…')
+        const method = activeMethods(settings).find((m) => m.id === payment) // how the guest said they would pay
         const record = await window.api.saveSession({
           id: sessionId,
           layoutId: layout.id,
@@ -124,7 +127,12 @@ export function Result(): React.JSX.Element | null {
           ext: isPng ? 'png' : 'jpg',
           strip: await strip.arrayBuffer(),
           gif,
-          originals
+          originals,
+          copies: order.copies,
+          magnets: order.magnets,
+          amount: orderPrice(layout, order, settings).total,
+          payment: method?.type,
+          paymentName: method?.name
         })
 
         if (gif && alive) {

@@ -5,6 +5,8 @@ export type Screen =
   | { name: 'home' }
   | { name: 'gallery' }
   | { name: 'layout' }
+  | { name: 'copies' }
+  | { name: 'payment' }
   | { name: 'template' }
   | { name: 'capture'; retake?: number } // retake = slot number to redo
   | { name: 'review' }

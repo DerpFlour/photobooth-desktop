@@ -9,12 +9,14 @@ import { mediaDir } from './storage'
 
 const KINDS = {
   sound: { title: 'Choose a sound (MP3, WAV or OGG)', name: 'Sounds', exts: ['mp3', 'wav', 'ogg', 'm4a'], maxMB: 8 },
-  loading: { title: 'Choose an animated GIF', name: 'Animated GIF', exts: ['gif'], maxMB: 15 }
+  loading: { title: 'Choose an animated GIF', name: 'Animated GIF', exts: ['gif'], maxMB: 15 },
+  qr: { title: 'Choose your payment QR picture', name: 'Pictures', exts: ['png', 'jpg', 'jpeg', 'webp'], maxMB: 10 },
+  icon: { title: 'Choose an icon picture', name: 'Pictures', exts: ['png', 'jpg', 'jpeg', 'webp'], maxMB: 5 }
 } as const
 
 export async function pickMedia(
   win: BrowserWindow | null,
-  kind: 'sound' | 'loading',
+  kind: 'sound' | 'loading' | 'qr' | 'icon',
   key: string
 ): Promise<{ file: string | null; error?: string }> {
   const k = KINDS[kind]
@@ -44,7 +46,7 @@ export async function pickMedia(
 }
 
 export function removeMedia(file: string): void {
-  if (/^(sound|loading)-[a-z0-9]{1,20}-[0-9a-f]{8}\.(mp3|wav|ogg|m4a|gif)$/i.test(String(file))) {
+  if (/^(sound|loading|qr|icon)-[a-z0-9]{1,20}-[0-9a-f]{8}\.(mp3|wav|ogg|m4a|gif|png|jpe?g|webp)$/i.test(String(file))) {
     rmSync(join(mediaDir(), basename(file)), { force: true })
   }
 }

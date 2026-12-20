@@ -65,6 +65,7 @@ function layoutStyles(v: unknown): Record<string, LayoutStyle> {
       const style: LayoutStyle = {}
       if (typeof s.boxColor === 'string') style.boxColor = colour(s.boxColor, '#7da7ea')
       if (typeof s.price === 'string' && s.price.trim()) style.price = s.price.trim().slice(0, 24)
+      if (s.amount !== undefined && Number.isFinite(Number(s.amount)) && Number(s.amount) >= 0) style.amount = Math.min(99999, Math.round(Number(s.amount) * 100) / 100)
       if (typeof s.priceColor === 'string') style.priceColor = colour(s.priceColor, '#ffffff')
       if (typeof s.pillColor === 'string') style.pillColor = colour(s.pillColor, '#0f2a5c')
       if (typeof s.frameColor === 'string') style.frameColor = colour(s.frameColor, '#ffffff')
@@ -89,7 +90,7 @@ function layoutStyles(v: unknown): Record<string, LayoutStyle> {
         style.borderWidth = width
         style.borderColor = colour(s.borderColor, '#ffffff')
       }
-      if (style.boxColor || style.price || style.borderWidth || style.priceColor || style.pillColor || style.frameColor || style.images) out[key] = style    }
+      if (style.boxColor || style.price || style.amount !== undefined || style.borderWidth || style.priceColor || style.pillColor || style.frameColor || style.images) out[key] = style    }
   }
   return out
 }

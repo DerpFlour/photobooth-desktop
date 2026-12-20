@@ -4,7 +4,7 @@ import { fileUrl } from './config/assets'
 // spot (no files needed). The admin can replace any of them with an MP3, WAV
 // or OGG file, switch one off, switch all sounds off, or change the volume.
 
-export type SoundEvent = 'click' | 'screen' | 'tick' | 'shutter' | 'popup' | 'loading' | 'done'
+export type SoundEvent = 'click' | 'screen' | 'tick' | 'shutter' | 'popup' | 'loading' | 'done' | 'resize'
 
 export const SOUND_EVENTS: { id: SoundEvent; label: string; hint: string }[] = [
   { id: 'click', label: 'Button tap', hint: 'Every time a button is pressed' },
@@ -13,7 +13,8 @@ export const SOUND_EVENTS: { id: SoundEvent; label: string; hint: string }[] = [
   { id: 'shutter', label: 'Shutter', hint: 'The moment a photo is taken' },
   { id: 'popup', label: 'Pop-up message', hint: 'When a message or question box appears' },
   { id: 'loading', label: 'Loading', hint: 'Repeats while the photos are being created' },
-  { id: 'done', label: 'Photos ready', hint: 'When the strip is finished' }
+  { id: 'done', label: 'Photos ready', hint: 'When the strip is finished' },
+  { id: 'resize', label: 'Sticker resize', hint: 'A tape-measure style tick while a sticker is made bigger or smaller' }
 ]
 
 type Config = { enabled: boolean; volume: number; files: Record<string, string> }
@@ -112,7 +113,12 @@ const SYNTH: Record<SoundEvent, (c: AudioContext, out: AudioNode, t: number) => 
     tone(c, o, 1320, t + 0.1, 0.28, 'sine', 0.25)
   },
   loading: (c, o, t) => [440, 554, 659, 554].forEach((f, i) => tone(c, o, f, t + i * 0.18, 0.22, 'sine', 0.12)),
-  done: (c, o, t) => [523, 659, 784, 1047].forEach((f, i) => tone(c, o, f, t + i * 0.11, 0.28, 'triangle', 0.3))
+  done: (c, o, t) => [523, 659, 784, 1047].forEach((f, i) => tone(c, o, f, t + i * 0.11, 0.28, 'triangle', 0.3)),
+  // a short, dry tick, like the ratchet of a tape measure
+  resize: (c, o, t) => {
+    tone(c, o, 2800, t, 0.018, 'square', 0.14, 1700)
+    noise(c, o, t, 0.012, 0.22)
+  }
 }
 
 // --- the admin's own files -----------------------------------------------------

@@ -11,6 +11,8 @@ import { applyTheme } from './theme'
 import { Admin } from './screens/Admin'
 import { CameraSetup } from './screens/CameraSetup'
 import { Capture } from './screens/Capture'
+import { Copies } from './screens/Copies'
+import { Payment } from './screens/Payment'
 import { Edit } from './screens/Edit'
 import { Gallery } from './screens/Gallery'
 import { Home } from './screens/Home'
@@ -24,7 +26,7 @@ import { TemplateSelect } from './screens/TemplateSelect'
 const REQUIRED_API = [
   'cloudShare', 'cloudStatus', 'cloudTest', 'cloudQueue', 'cloudRetry',
   'listPrinters', 'printSheet', 'readSessionFile', 'saveSheetFile',
-  'contentGet', 'contentSet', 'contentPickPng', 'contentStoreFrame', 'contentSaveGuide', 'mediaPick', 'mediaRemove',
+  'contentGet', 'contentSet', 'contentPickPng', 'contentStoreFrame', 'contentSaveGuide', 'mediaPick', 'mediaRemove', 'sessionSetPaid', 'sessionAttachRef', 'sessionRemoveRef',
   'appInfo', 'appLog', 'appOpenFolder', 'appRestart', 'appExit', 'appExportSessions'
 ] as const
 
@@ -75,7 +77,7 @@ function Router(): React.JSX.Element | null {
     if (lastScreen.current !== screen.name) playSound('screen')
     lastScreen.current = screen.name
   }, [screen.name])
-    
+
   // The area around the 1920x1080 design takes the screen's own background,
   // so it fills the whole window at any size.
   useEffect(() => {
@@ -95,6 +97,10 @@ function Router(): React.JSX.Element | null {
       return <Gallery />
     case 'layout':
       return <LayoutSelect />
+    case 'copies':
+      return <Copies />
+    case 'payment':
+      return <Payment />
     case 'template':
       return <TemplateSelect />
     case 'capture':

@@ -139,7 +139,7 @@ let cached: LayoutConfig[] = []
 function withStyle(l: LayoutConfig, content: ContentFile): LayoutConfig {
   const st = content.layoutStyles?.[l.id]
   if (!st) return l
-  return { ...l, boxColor: st.boxColor, price: st.price, priceColor: st.priceColor, pillColor: st.pillColor, photoBorderWidth: st.borderWidth, photoBorderColor: st.borderColor, images: st.images }}
+  return { ...l, boxColor: st.boxColor, price: st.price, amount: st.amount, priceColor: st.priceColor, pillColor: st.pillColor, photoBorderWidth: st.borderWidth, photoBorderColor: st.borderColor, images: st.images }}
 
 export function getAllLayouts(): LayoutConfig[] {
   const content = getContent()

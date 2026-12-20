@@ -36,6 +36,22 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soundFiles: '', // the admin's own sounds (JSON: event -> file, or 'off'); '' = the built-in sounds
   loadingGif: '', // the admin's loading animation (a file in the media folder); '' = the built-in one
   loadingText: 'Creating your photo strip…',
+  // copies, magnets and prices
+  askCopies: true, // false = skip the "how many copies" screen
+  currencySymbol: '₱',
+  extraPrintPrice: 0, // each extra print (for a strip: each extra sheet of 2 strips)
+  magnetEnabled: true,
+  magnetPrice: 0, // each magnet
+  maxSheets: 5, // the most sheets a guest can order
+  // payment
+  askPayment: true, // false = no payment screen
+  payCashEnabled: true,
+  payQrEnabled: true,
+  paymentQrFile: '', // the QR picture (a file in the media folder); '' = none
+  paymentQrNote: '', // shown under the QR, for example the account name
+  paymentCashNote: 'Please pay the staff at the booth.',
+  paymentQrOptions: '', // the QR options (JSON: GCash, Maya...); '' = the starting list
+  paymentCashIcon: '', // an optional picture for cash (a file in the media folder)
   homeStrips: 'samples', // 'samples' = designed examples, 'recent' = guests' latest strips
   // printing
   printEnabled: true,

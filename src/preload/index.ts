@@ -41,6 +41,9 @@ const api: PhotoboothApi = {
   listFonts: () => ipcRenderer.invoke('fonts:list'),
   mediaPick: (kind, key) => ipcRenderer.invoke('media:pick', kind, key),
   mediaRemove: (file) => ipcRenderer.invoke('media:remove', file),
+  sessionSetPaid: (id, paid) => ipcRenderer.invoke('sessions:setPaid', id, paid),
+  sessionAttachRef: (id) => ipcRenderer.invoke('sessions:attachRef', id),
+  sessionRemoveRef: (id) => ipcRenderer.invoke('sessions:removeRef', id),
   importSessions: (uploadOnline: boolean) => ipcRenderer.invoke('sessions:import', uploadOnline)
 }
 

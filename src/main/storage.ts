@@ -84,11 +84,22 @@ export function saveSession(input: SessionSaveInput): SessionRecord {
     height: input.height,
     bytes: total,
     photoCount: input.photoCount,
-    originalsKept: input.originals.length > 0
+    originalsKept: input.originals.length > 0,
+    copies: input.copies,
+    magnets: input.magnets,
+    amount: input.amount,
+    payment: input.payment,
+    paymentName: input.paymentName
   }
   // Saving the same session again (the guest went back and changed something)
   // keeps its online link; the new pictures are simply uploaded again.
   const previous = records.find((r) => r.id === input.id)
+  if (previous) {
+    // the paid tick and reference picture belong to the session, not to this save
+    record.paid = previous.paid
+    record.paidAt = previous.paidAt
+    record.paymentRef = previous.paymentRef
+  }
   if (previous?.cloud) {
     record.cloud = { ...previous.cloud, status: 'pending', rev: previous.cloud.rev + 1, attempts: 0, error: undefined, nextTry: undefined }
   }
@@ -105,6 +116,16 @@ export const listSessions = (limit: number): SessionRecord[] => records.slice(0,
 export const getSession = (id: string): SessionRecord | undefined => records.find((r) => r.id === id)
 
 export const allSessions = (): SessionRecord[] => records
+
+
+// Changes some fields of one saved session (the paid tick, its reference picture...).
+export function updateSession(id: string, patch: Partial<SessionRecord>): SessionRecord | null {
+  const index = records.findIndex((r) => r.id === id)
+  if (index < 0) return null
+  records[index] = { ...records[index], ...patch }
+  persist()
+  return records[index]
+}
 
 // A session that is already in the list (its files were lost) is replaced and
 // keeps its online link; its pictures are simply uploaded again.

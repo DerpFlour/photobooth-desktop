@@ -5,10 +5,12 @@ import { getEnabledLayouts } from '../config/layouts'
 import { getContent } from '../state/content'
 import { useNav } from '../state/nav'
 import { useSession } from '../state/session'
+import { useSettings } from '../state/settings'
 
 export function LayoutSelect(): React.JSX.Element {
   const nav = useNav()
   const { layoutId, chooseLayout, resetSession } = useSession()
+  const { settings } = useSettings()
   const layouts = getEnabledLayouts()
   const showPrices = getContent().pricesEnabled
 
@@ -55,7 +57,7 @@ export function LayoutSelect(): React.JSX.Element {
             nav.go({ name: 'home' })
           }}
         />
-        <Button label="Next" disabled={!layoutId} onClick={() => nav.go({ name: 'template' })} />
+        <Button label="Next" disabled={!layoutId} onClick={() => nav.go({ name: settings.askCopies ? 'copies' : 'template' })} />
       </div>
     </div>
   )

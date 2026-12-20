@@ -20,7 +20,7 @@ export type Draft = Omit<CustomLayout, 'id'> & { id?: string; style: LayoutStyle
 export function withLayoutStyle(content: ContentFile, layoutId: string, style: LayoutStyle): ContentFile {
   const next = { ...content.layoutStyles }
   const plain =
-    !style.price && !style.boxColor && !style.borderWidth && !style.priceColor && !style.pillColor && !style.frameColor && !style.images?.length
+    !style.price && style.amount === undefined && !style.boxColor && !style.borderWidth && !style.priceColor && !style.pillColor && !style.frameColor && !style.images?.length
   if (plain) delete next[layoutId]
   else next[layoutId] = style
   return { ...content, layoutStyles: next }
@@ -113,7 +113,7 @@ export function LayoutBuilder(props: {
   // The layout as the guest will see it: with its look and price applied.
   const preview: LayoutConfig = {
     ...base,
-    boxColor: st.boxColor, price: st.price, priceColor: st.priceColor, pillColor: st.pillColor,
+    boxColor: st.boxColor, price: st.price, amount: st.amount, priceColor: st.priceColor, pillColor: st.pillColor,
     photoBorderWidth: st.borderWidth, photoBorderColor: st.borderColor, images: st.images
   }
   // The strip preview uses the color frame when one is set.
@@ -368,6 +368,15 @@ export function LayoutBuilder(props: {
               </div>
               <input className="text-input" value={st.price ?? ''} maxLength={24} onChange={(e) => setStyle({ price: e.target.value || undefined })} />
             </div>
+            <NumberRow
+              label="Price amount (number)"
+              hint={st.amount === undefined ? 'Used to add up the total. Not set: the number in the label is used' : 'Used to add up the total on the copies screen'}
+              value={st.amount ?? 0}
+              min={0}
+              max={5000}
+              step={5}
+              onChange={(v) => setStyle({ amount: v })}
+            />
             <ColorRow
               label="Price text color"
               value={st.priceColor ?? DEFAULT_PRICE_COLOR}

@@ -36,6 +36,7 @@ import {
 import { appInfo, applyRuntimeSettings, exportSessions, openFolder } from './system'
 import { listFonts } from './fonts'
 import { pickMedia, removeMedia } from './media'
+import { attachReference, removeReference, setPaid } from './payment'
 import { exportForTransfer, importFromFolder } from './transfer'
 
 // The installed app and "npm run dev" use the SAME data folder, so your photos,
@@ -329,8 +330,11 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('app:exportSessions', () => exportSessions(win))
     ipcMain.handle('sessions:exportAll', () => exportForTransfer(win))
     ipcMain.handle('fonts:list', () => listFonts())
-    ipcMain.handle('media:pick', (_e, kind: 'sound' | 'loading', key: string) => pickMedia(win, kind, key))
+    ipcMain.handle('media:pick', (_e, kind: 'sound' | 'loading' | 'qr' | 'icon', key: string) => pickMedia(win, kind, key))
     ipcMain.handle('media:remove', (_e, file: string) => removeMedia(file))
+    ipcMain.handle('sessions:setPaid', (_e, id: string, paid: boolean) => setPaid(id, !!paid))
+    ipcMain.handle('sessions:attachRef', (_e, id: string) => attachReference(win, id))
+    ipcMain.handle('sessions:removeRef', (_e, id: string) => removeReference(id))
     ipcMain.handle('sessions:import', (_e, uploadOnline: boolean) => importFromFolder(win, !!uploadOnline))
 
     createWindow()

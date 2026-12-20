@@ -16,6 +16,7 @@ export type LayoutConfig = {
   label?: { text: string; family: string; size: number; bold: boolean; position: 'top' | 'bottom'; color?: string }  // Set by the admin (Content > Look & price). Not part of the layout's shape.
   boxColor?: string // the numbered boxes on the layout screen (default: the brand blue)
   price?: string // shown under the layout when prices are switched on
+  amount?: number // the price as a number (undefined = the number in the label)
   priceColor?: string // the price text
   pillColor?: string // the rounded label behind the price
   photoBorderWidth?: number // colored border around each photo (canvas pixels)

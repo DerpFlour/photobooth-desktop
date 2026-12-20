@@ -1,4 +1,5 @@
 import { PointerEvent, useRef } from 'react'
+import { playSound } from '../audio'
 import { STICKER_BASE } from '../config/stickers'
 import { StickerInstance } from '../types'
 import { useStageScale } from './Stage'
@@ -24,7 +25,7 @@ export function StickerOverlay({
 }: Props): React.JSX.Element {
   const stageScale = useStageScale() // screen pixels per design pixel
   const move = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
-  const grip = useRef<{ x: number; y: number; vx: number; vy: number; scale: number; rotation: number } | null>(null)
+  const grip = useRef<{ x: number; y: number; vx: number; vy: number; scale: number; rotation: number; step: number } | null>(null)
 
   const onMoveDown = (e: PointerEvent<HTMLDivElement>): void => {
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -50,7 +51,8 @@ export function StickerOverlay({
     grip.current = {
       x: e.clientX, y: e.clientY,
       vx: half * (cos - sin), vy: half * (sin + cos),
-      scale: sticker.scale, rotation: sticker.rotation
+      scale: sticker.scale, rotation: sticker.rotation,
+      step: Math.round(sticker.scale * 20) // one tick for every 5% of size
     }
   }
   const onGripMove = (e: PointerEvent<HTMLDivElement>): void => {
@@ -60,8 +62,14 @@ export function StickerOverlay({
     const vy = g.vy + (e.clientY - g.y) / stageScale
     const d0 = Math.hypot(g.vx, g.vy) || 1
     // Distance from center changes size; angle around center changes rotation.
+    const scale = clamp((g.scale * Math.hypot(vx, vy)) / d0, 0.25, 5)
+    const step = Math.round(scale * 20)
+    if (step !== g.step) {
+      g.step = step
+      playSound('resize') // the tape-measure tick
+    }
     onChange(sticker.id, {
-      scale: clamp((g.scale * Math.hypot(vx, vy)) / d0, 0.25, 5),
+      scale,
       rotation: g.rotation + (Math.atan2(vy, vx) - Math.atan2(g.vy, g.vx))
     })
   }
