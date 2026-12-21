@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, shell } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { DEFAULT_SETTINGS } from './settings'
 import { framesDir } from './storage'
 
 // Layouts that ship with the app (custom templates may point at these).
@@ -17,6 +18,8 @@ const empty = (): ContentFile => ({
   templateCategories: {},
   categoryOrder: [],
   layoutOrder: [],
+  presets: [{ id: 'default', name: 'Default', data: { layoutStyles: {}, layoutEnabled: {}, layoutOrder: [], templateEnabled: {}, pricesEnabled: false, settings: {} } }],
+  activePreset: 'default',
   layoutStyles: {},
   pricesEnabled: false,
   stickersEnabled: true,
@@ -53,6 +56,23 @@ function strings(v: unknown, maxItems: number, maxLen: number): string[] {
     .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
     .map((x) => x.trim().slice(0, maxLen))
   return cleaned.filter((x, i) => cleaned.indexOf(x) === i).slice(0, maxItems)
+}
+
+// The settings a preset remembers (only known names; text, numbers or true/false).
+const PRESET_KEYS = [
+  'brandName', 'brandInstructions', 'brandButton', 'theme', 'themeCustom', 'loadingGif', 'loadingText',
+  'extraPrintPrice', 'magnetEnabled', 'magnetPrice', 'paymentQrOptions', 'paymentCashNote', 'paymentCashIcon'
+]
+function presetSettings(v: unknown): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {}
+  if (v && typeof v === 'object') {
+    for (const key of PRESET_KEYS) {
+      const value = (v as Record<string, unknown>)[key]
+      const expected = typeof (DEFAULT_SETTINGS as unknown as Record<string, unknown>)[key]
+      if (typeof value === expected) out[key] = typeof value === 'string' ? value.slice(0, 8000) : (value as number | boolean)
+    }
+  }
+  return out
 }
 
 // id -> a layout's look (box color, price text, photo border).
@@ -165,10 +185,11 @@ function sanitize(raw: unknown): ContentFile {
   for (const item of (Array.isArray(r.customTemplates) ? r.customTemplates : []).slice(0, 100)) {
     const t = item as Record<string, unknown>
     const id = typeof t.id === 'string' && /^frame-[a-z0-9]{4,20}$/.test(t.id) ? t.id : null
-    const file = typeof t.file === 'string' && /^frame-[a-f0-9]{12}\.png$/.test(t.file) ? t.file : null
-    const layoutId = typeof t.layoutId === 'string' && known.has(t.layoutId) ? t.layoutId : null
-    if (!id || !file || !layoutId || customTemplates.some((x) => x.id === id)) continue
-    if (!existsSync(join(framesDir(), file))) continue // the picture file is gone
+    const universal = t.layoutId === 'all' // a color frame for every layout: no picture
+    const file = universal ? '' : typeof t.file === 'string' && /^frame-[a-f0-9]{12}\.png$/.test(t.file) ? t.file : null
+    const layoutId = universal ? 'all' : typeof t.layoutId === 'string' && known.has(t.layoutId) ? t.layoutId : null
+    if (!id || file === null || !layoutId || customTemplates.some((x) => x.id === id)) continue
+    if (file && !existsSync(join(framesDir(), file))) continue // the picture file is gone
     customTemplates.push({
       id,
       name: text(t.name, 40, 'My frame'),
@@ -177,9 +198,38 @@ function sanitize(raw: unknown): ContentFile {
       file,
       backgroundColor: colour(t.backgroundColor, '#FFFFFF'),
       slotColor: colour(t.slotColor, '#E8EFF9'),
-      textColor: colour(t.textColor, '#0F2A5C')
+      textColor: colour(t.textColor, '#0F2A5C'),
+      ...(universal
+        ? {
+            footerText: text(t.footerText, 60, ''),
+            ...(num(t.borderWidth, 0, 80, 0) > 0 ? { borderWidth: num(t.borderWidth, 0, 80, 0), borderColor: colour(t.borderColor, '#0F2A5C') } : {})
+          }
+        : {})
     })
   }
+
+  // Presets (one saved setup per event). The top-level fields below are the one in use.
+  const presets: LayoutPreset[] = []
+  for (const item of (Array.isArray(r.presets) ? r.presets : []).slice(0, 40)) {
+    const p = item as Record<string, unknown>
+    const id = typeof p.id === 'string' && /^[a-z0-9]{1,20}$/i.test(p.id) ? p.id : null
+    if (!id || presets.some((x) => x.id === id)) continue
+    const d = (p.data ?? {}) as Record<string, unknown>
+    presets.push({
+      id,
+      name: text(p.name, 30, 'Preset'),
+      data: {
+        layoutStyles: layoutStyles(d.layoutStyles),
+        layoutEnabled: flags(d.layoutEnabled),
+        layoutOrder: strings(d.layoutOrder, 60, 64),
+        templateEnabled: flags(d.templateEnabled),
+        pricesEnabled: d.pricesEnabled === true,
+        settings: presetSettings(d.settings)
+      }
+    })
+  }
+  if (presets.length === 0) presets.push({ id: 'default', name: 'Default', data: { layoutStyles: {}, layoutEnabled: {}, layoutOrder: [], templateEnabled: {}, pricesEnabled: false, settings: {} } })
+  const activePreset = typeof r.activePreset === 'string' && presets.some((p) => p.id === r.activePreset) ? r.activePreset : presets[0].id
 
   return {
     customLayouts,
@@ -191,6 +241,8 @@ function sanitize(raw: unknown): ContentFile {
     layoutOrder: strings(r.layoutOrder, 60, 64),
     layoutStyles: layoutStyles(r.layoutStyles),
     pricesEnabled: r.pricesEnabled === true,
+    presets,
+    activePreset,
     stickersEnabled: typeof r.stickersEnabled === 'boolean' ? r.stickersEnabled : true,
     stickerCategories: stickerLists(r.stickerCategories),
     stickerCategoryList: strings(r.stickerCategoryList, 40, 24),
@@ -212,6 +264,7 @@ function cleanFrames(): void {
   const keep = new Set(current.customTemplates.map((t) => t.file))
   // Pictures placed on layouts (logos, titles) are kept too.
   for (const style of Object.values(current.layoutStyles)) for (const im of style.images ?? []) keep.add(im.file)
+  for (const p of current.presets) for (const style of Object.values(p.data.layoutStyles)) for (const im of style.images ?? []) keep.add(im.file)
   for (const name of readdirSync(dir)) {
     if (!keep.has(name)) rmSync(join(dir, name), { force: true })
   }

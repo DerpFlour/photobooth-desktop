@@ -22,19 +22,10 @@ export function PaymentRows(): React.JSX.Element {
     if (result.error) setNote(result.error)
     else if (result.file) patch(id, { [kind]: result.file })
   }
-  const clear = async (id: string, kind: 'qr' | 'icon'): Promise<void> => {
-    const old = options.find((o) => o.id === id)?.[kind]
-    patch(id, { [kind]: '' })
-    if (old) await window.api.mediaRemove(old)
-  }
+  const clear = (id: string, kind: 'qr' | 'icon'): void => patch(id, { [kind]: '' }) // the file stays: another preset may use it
   const add = (): void =>
     save([...options, { id: `opt${Date.now().toString(36)}`, name: 'New option', qr: '', icon: '', note: '', enabled: true }])
-  const remove = async (id: string): Promise<void> => {
-    const old = options.find((o) => o.id === id)
-    save(options.filter((o) => o.id !== id))
-    if (old?.qr) await window.api.mediaRemove(old.qr)
-    if (old?.icon) await window.api.mediaRemove(old.icon)
-  }
+  const remove = (id: string): void => save(options.filter((o) => o.id !== id))
   const move = (id: string, direction: -1 | 1): void => {
     const list = [...options]
     const i = list.findIndex((o) => o.id === id)
@@ -49,10 +40,8 @@ export function PaymentRows(): React.JSX.Element {
     if (result.error) setNote(result.error)
     else if (result.file) void update({ paymentCashIcon: result.file })
   }
-  const clearCashIcon = async (): Promise<void> => {
-    const old = settings.paymentCashIcon
+  const clearCashIcon = (): void => {
     void update({ paymentCashIcon: '' })
-    if (old) await window.api.mediaRemove(old)
   }
 
   return (

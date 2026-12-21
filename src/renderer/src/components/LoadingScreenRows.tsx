@@ -15,9 +15,7 @@ export function LoadingScreenRows(): React.JSX.Element {
     else if (result.file) void update({ loadingGif: result.file })
   }
   const useDefault = async (): Promise<void> => {
-    const old = settings.loadingGif
-    void update({ loadingGif: '' })
-    if (old) await window.api.mediaRemove(old)
+    void update({ loadingGif: '' }) // the file stays: another preset may use it
   }
 
   return (

@@ -36,6 +36,7 @@ export type TemplateConfig = {
   textColor: string
   footerText: string
   overlays?: Record<string, string>
+  border?: { width: number; color: string } // a border around the whole strip (color frames)
   enabled?: boolean // false = hidden from guests (still used by old sessions)
   custom?: boolean // imported by the admin (can be deleted)
   category?: string // its own (first) category

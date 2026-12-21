@@ -38,9 +38,11 @@ export async function pickMedia(
   mkdirSync(mediaDir(), { recursive: true })
   const name = `${kind}-${safeKey}-${randomBytes(4).toString('hex')}.${ext}`
   copyFileSync(source, join(mediaDir(), name))
-  // Only the newest file for each sound is kept.
-  for (const f of readdirSync(mediaDir())) {
-    if (f.startsWith(`${kind}-${safeKey}-`) && f !== name) rmSync(join(mediaDir(), f), { force: true })
+  // Only the newest file for each sound is kept. (Other pictures can be shared by several presets, so they stay.)
+  if (kind === 'sound') {
+    for (const f of readdirSync(mediaDir())) {
+      if (f.startsWith(`${kind}-${safeKey}-`) && f !== name) rmSync(join(mediaDir(), f), { force: true })
+    }
   }
   return { file: name }
 }

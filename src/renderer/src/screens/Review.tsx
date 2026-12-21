@@ -25,10 +25,15 @@ export function Review(): React.JSX.Element | null {
   const gap = 18
   const cols = Math.ceil(layout.photoCount / 2)
   const rows = Math.ceil(layout.photoCount / cols)
+  const btnH = 64 // the Retake button under each photo
+  const rowGap = gap + btnH + 10 // space from one photo to the one below it, with the button in between
   const w = Math.min(340, Math.floor((860 - gap * (cols - 1)) / cols))
-  const h = Math.round(w * 0.75)
+  const availableH = 650 // the room for the thumbnails (the title, hint and footer take the rest)
+  const maxH = Math.floor((availableH - btnH - 10 - (rows - 1) * rowGap) / rows)
+  const h = Math.min(Math.round(w * 0.75), maxH)
   const gridW = cols * w + (cols - 1) * gap
-  const gridH = rows * h + (rows - 1) * gap
+  const gridH = rows * h + (rows - 1) * rowGap + btnH + 10
+  const buttonW = Math.min(w, 230)
 
   const enlarged = selected !== null ? photos[selected] : null
 
@@ -51,13 +56,32 @@ export function Review(): React.JSX.Element | null {
                   w={w}
                   h={h}
                   gap={gap}
+                  rowGap={rowGap}
                   onSwap={swapPhotos}
                   onTap={setSelected}
                 />
               ) : null
             )}
+            {/* A Retake button under each photo (outside the draggable part, so a tap always works) */}
+            {photos.map((p, i) =>
+              p ? (
+                <button
+                  key={`retake-${p.id}`}
+                  className="retake-btn"
+                  style={{
+                    left: (i % cols) * (w + gap) + (w - buttonW) / 2,
+                    top: Math.floor(i / cols) * (h + rowGap) + h + 10,
+                    width: buttonW,
+                    height: btnH
+                  }}
+                  onClick={() => nav.go({ name: 'capture', retake: i })}
+                >
+                  ↻ Retake
+                </button>
+              ) : null
+            )}
           </div>
-          <div className="hint">Tap to enlarge · Press and drag onto another photo to swap</div>
+          <div className="hint">Drag a photo onto another to swap places · Tap Retake under a photo to take it again</div>
         </div>
 
         {/* Right: photos inside the chosen frame */}

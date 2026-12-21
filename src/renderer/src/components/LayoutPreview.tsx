@@ -71,6 +71,16 @@ export function LayoutPreview({ layout, template, height, photos, selectedImage,
           </div>
         )
       )}
+
+      {template?.border && template.border.width > 0 && !overlay && (
+        <div
+          style={{
+            position: 'absolute', inset: 0, boxSizing: 'border-box', pointerEvents: 'none',
+            border: `${Math.max(1, template.border.width * k)}px solid ${template.border.color}`
+          }}
+        />
+      )}
+      
       {/* The layout's own logos / titles (shown with strips, not on the plain layout screen) */}
       {template &&
         (layout.images ?? []).map((im, i) => (

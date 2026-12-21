@@ -183,6 +183,8 @@ button { font: inherit; cursor: pointer; border: none; }
   background: var(--primary); color: #fff; font-weight: 800; font-size: 22px;
   display: flex; align-items: center; justify-content: center;
 }
+.retake-btn { position: absolute; border-radius: 999px; background: #fff; border: 4px solid var(--primary); color: var(--primary-dark); font-size: 26px; font-weight: 800; }
+.retake-btn:active { background: var(--bg); }
 .hint { font-size: 26px; color: var(--muted); text-align: center; }
 .modal {
   position: absolute; inset: 0; background: rgba(0,0,0,0.88); z-index: 50;

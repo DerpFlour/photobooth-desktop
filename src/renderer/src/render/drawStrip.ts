@@ -340,6 +340,16 @@ export function drawStrip(
     }
   }
 
+  // 4a. A border around the whole strip (universal color frames)
+  const edge = template.border
+  if (edge && edge.width > 0) {
+    ctx.save()
+    ctx.strokeStyle = edge.color
+    ctx.lineWidth = edge.width * 2 // the outer half falls off the paper
+    ctx.strokeRect(0, 0, cw, ch)
+    ctx.restore()
+  }
+  
   // 4b. The layout's own pictures (logos, event titles), on top of the frame
   for (const im of layout.images ?? []) {
     const img = assets.layoutImages?.[im.file]

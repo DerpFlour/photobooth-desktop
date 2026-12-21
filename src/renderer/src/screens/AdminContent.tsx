@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Button } from '../components/Button'
 import { Confirm } from '../components/Confirm'
+import { ColorFrameEditor } from '../components/ColorFrameEditor'
 import { LayoutPreview } from '../components/LayoutPreview'
+import { PresetsPanel } from '../components/PresetsPanel'
 import { Overlay } from '../components/Overlay'
 import { stickerUrl } from '../config/assets'
 import { getAllLayouts, isCustomLayoutId } from '../config/layouts'
@@ -281,7 +283,8 @@ export function AdminContent(): React.JSX.Element {
   const stickerCats = allStickerCategories(content)
   const [newStickerCat, setNewStickerCat] = useState('')
   const [stickerFor, setStickerFor] = useState<(typeof STICKERS)[number] | null>(null)
-  const [section, setSection] = useState<'layouts' | 'frames' | 'stickers'>('layouts')
+  const [section, setSection] = useState<'presets' | 'layouts' | 'frames' | 'stickers'>('layouts')
+  const [colorFrame, setColorFrame] = useState<CustomTemplate | 'new' | null>(null)
 
   // Every section and screen opens at the top.
   useEffect(() => {
@@ -386,13 +389,18 @@ export function AdminContent(): React.JSX.Element {
     <div>
       {note && <div className="notice" style={{ marginTop: 0, marginBottom: 12 }}>{note}</div>}
 
+      <div className="row-hint" style={{ marginBottom: 6, fontSize: 24 }}>
+        Preset in use: <b>{content.presets.find((p) => p.id === content.activePreset)?.name ?? 'Default'}</b>. Layout and frame changes you make here only affect this preset.
+      </div>
       <div className="subtabs">
-        {(['layouts', 'frames', 'stickers'] as const).map((id) => (
+        {(['presets', 'layouts', 'frames', 'stickers'] as const).map((id) => (
           <button key={id} className={`chip ${section === id ? 'on' : ''}`} onClick={() => setSection(id)}>
-            {id === 'layouts' ? 'Layouts' : id === 'frames' ? 'Frames' : 'Stickers'}
+            {id === 'presets' ? 'Presets' : id === 'layouts' ? 'Layouts' : id === 'frames' ? 'Frames' : 'Stickers'}
           </button>
         ))}
       </div>
+
+      {section === 'presets' && <PresetsPanel content={content} save={save} />}
 
       {section === 'layouts' && (
         <>
@@ -486,6 +494,14 @@ export function AdminContent(): React.JSX.Element {
         </div>
         <button className="chip" onClick={() => { setNote(''); setView('frame') }}>Import a frame</button>
       </div>
+
+      <div className="row">
+        <div className="row-text">
+          <div className="row-label">Create a color frame</div>
+          <div className="row-hint">A frame with no picture that works with every layout: choose its color, text color and an optional border</div>
+        </div>
+        <button className="chip" onClick={() => setColorFrame('new')}>＋ Create color frame</button>
+      </div>
       {templates.map((t) => {
         const l = firstLayoutFor(t)
         return (
@@ -497,10 +513,13 @@ export function AdminContent(): React.JSX.Element {
               <div className="row-label">{t.name}</div>
               <div className="row-hint">
                 {t.layoutIds === 'all' ? 'Works with every layout' : `For: ${t.layoutIds.map(layoutName).join(', ')}`}
-                {t.custom ? ' · imported' : ''}
+                {t.custom ? (t.layoutIds === 'all' ? ' · your color frame' : ' · imported') : ''}
               </div>
             </div>
             <button className="chip" onClick={() => setCatFor(t)}>{categoriesOf(t).join(' · ')} ✎</button>
+            {t.custom && t.layoutIds === 'all' && (
+              <button className="chip" onClick={() => setColorFrame(content.customTemplates.find((x) => x.id === t.id) ?? null)}>Edit</button>
+            )}
             {t.custom && <button className="chip danger" onClick={() => askDeleteFrame(t)}>Delete</button>}
             <button className={`switch ${t.enabled !== false ? 'on' : ''}`} onClick={() => toggleTemplate(t)} aria-label={`Show ${t.name} to guests`}>
               <span />
@@ -621,7 +640,20 @@ export function AdminContent(): React.JSX.Element {
         />
       )}
 
-      
+      {colorFrame && (
+        <ColorFrameEditor
+          initial={colorFrame === 'new' ? null : colorFrame}
+          layout={layouts.find((l) => l.enabled) ?? layouts[0]}
+          onClose={() => setColorFrame(null)}
+          onSave={(t) => {
+            const exists = content.customTemplates.some((x) => x.id === t.id)
+            const list = exists ? content.customTemplates.map((x) => (x.id === t.id ? t : x)) : [...content.customTemplates, t]
+            setColorFrame(null)
+            void save({ ...content, customTemplates: list }, `Saved "${t.name}".`)
+          }}
+        />
+      )}
+
       {catFor && (
         <CategoryPicker
           name={catFor.name}

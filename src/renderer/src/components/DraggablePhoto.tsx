@@ -9,6 +9,7 @@ type Props = {
   w: number
   h: number
   gap: number
+  rowGap?: number // space between rows (room for the Retake buttons); defaults to gap
   onSwap: (from: number, to: number) => void
   onTap: (index: number) => void
 }
@@ -16,7 +17,7 @@ type Props = {
 // One thumbnail that can be tapped (enlarge) or dragged onto another one
 // (swap places). Works the same with a mouse or a finger on the tablet.
 // Positions come from the index, so after a swap the two photos trade places.
-export function DraggablePhoto({ url, index, cols, count, w, h, gap, onSwap, onTap }: Props): React.JSX.Element {
+export function DraggablePhoto({ url, index, cols, count, w, h, gap, rowGap = gap, onSwap, onTap }: Props): React.JSX.Element {
   const scale = useStageScale()
   const start = useRef<{ x: number; y: number } | null>(null)
   const [offset, setOffset] = useState<{ dx: number; dy: number } | null>(null)
@@ -47,7 +48,7 @@ export function DraggablePhoto({ url, index, cols, count, w, h, gap, onSwap, onT
     }
     // Where did the center of the thumbnail land? Find that grid cell.
     const cellW = w + gap
-    const cellH = h + gap
+    const cellH = h + rowGap
     const rows = Math.ceil(count / cols)
     const cx = (index % cols) * cellW + w / 2 + dx
     const cy = Math.floor(index / cols) * cellH + h / 2 + dy
@@ -73,7 +74,7 @@ export function DraggablePhoto({ url, index, cols, count, w, h, gap, onSwap, onT
         width: w,
         height: h,
         left: (index % cols) * (w + gap),
-        top: Math.floor(index / cols) * (h + gap),
+        top: Math.floor(index / cols) * (h + rowGap),
         zIndex: dragging ? 10 : 1,
         transform: dragging ? `translate(${offset.dx}px, ${offset.dy}px) scale(1.06)` : undefined
       }}

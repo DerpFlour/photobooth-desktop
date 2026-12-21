@@ -130,15 +130,34 @@ declare global {
     labelColor?: string // undefined = the template's own text color
   }
 
+  // Everything a preset remembers (see config/presets.ts).
+  interface PresetData {
+    layoutStyles: Record<string, LayoutStyle>
+    layoutEnabled: Record<string, boolean>
+    layoutOrder: string[]
+    templateEnabled: Record<string, boolean>
+    pricesEnabled: boolean
+    settings: Record<string, string | number | boolean>
+  }
+
+  interface LayoutPreset {
+    id: string
+    name: string
+    data: PresetData // saved when you switch away; the booth's live values are the top-level fields of ContentFile
+  }
+
   interface CustomTemplate {
     id: string // always starts with "frame-"
     name: string
-    layoutId: string // the one layout this frame was made for
+    layoutId: string // the one layout this frame was made for, or "all" for a universal color frame
     category: string // the group it appears under on the guest screen
-    file: string // the stored picture
+    file: string // the stored picture (empty for a universal color frame)
     backgroundColor: string
     slotColor: string
     textColor: string
+    footerText?: string // text for layouts that have none of their own (color frames)
+    borderWidth?: number // a border around the whole strip (color frames), in print pixels
+    borderColor?: string
   }
 
     // A picture (logo, event title) placed on a layout.
@@ -173,6 +192,8 @@ declare global {
     layoutOrder: string[] // the order guests see the layouts in (missing ones come last)
     layoutStyles: Record<string, LayoutStyle> // layout id -> its look (box color, price, photo border)
     pricesEnabled: boolean // true = guests see each layout's price label
+    presets: LayoutPreset[] // every preset
+    activePreset: string // the id of the preset in use
     stickersEnabled: boolean // false = guests get no Stickers menu
     stickerCategories: Record<string, string[]> // sticker id -> the categories it is in (missing = none)
     stickerCategoryList: string[] // every sticker category, in the order guests see them (can include empty ones)

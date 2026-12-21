@@ -87,12 +87,13 @@ export function getAllTemplates(): TemplateConfig[] {
           name: c.name,
           category: c.category || 'My frames',
           categories: content.templateCategories[c.id] ?? [c.category || 'My frames'],
-          layoutIds: [c.layoutId],
+          layoutIds: c.layoutId === 'all' ? 'all' : [c.layoutId],
           backgroundColor: c.backgroundColor,
           slotColor: c.slotColor,
           textColor: c.textColor,
-          footerText: '',
-          overlays: { [c.layoutId]: c.file },
+          footerText: c.footerText ?? '',
+          overlays: c.file ? { [c.layoutId]: c.file } : undefined,
+          border: c.borderWidth ? { width: c.borderWidth, color: c.borderColor ?? '#0F2A5C' } : undefined,
           enabled: content.templateEnabled[c.id] ?? true,
           custom: true
         })
@@ -118,6 +119,7 @@ export function getAllTemplates(): TemplateConfig[] {
         })
     ]
     cachedFor = content
+    
   }
   return cached
 }
