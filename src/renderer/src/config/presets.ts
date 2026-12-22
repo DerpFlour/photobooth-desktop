@@ -8,7 +8,11 @@ export const PRESET_SETTING_KEYS = [
   'theme', 'themeCustom',
   'loadingGif', 'loadingText',
   'extraPrintPrice', 'magnetEnabled', 'magnetPrice',
-  'paymentQrOptions', 'paymentCashNote', 'paymentCashIcon'
+  'paymentQrOptions', 'paymentCashNote', 'paymentCashIcon',
+  'homeNameFont', 'homeNameSize', 'homeNameColor', 'homeNameGap', 'homeRule',
+  'homeInstrFont', 'homeInstrSize', 'homeInstrColor', 'homeInstrGap',
+  'homeBtnFont', 'homeBtnSize', 'homeBtnColor', 'homeBtnGap',
+  'homeGhostFont', 'homeGhostSize', 'homeGhostColor', 'homeOffsetY'
 ] as const
 
 export type PresetSettings = Record<(typeof PRESET_SETTING_KEYS)[number], string | number | boolean>

@@ -35,6 +35,24 @@ declare global {
     soundFiles: string // the admin's own sounds (JSON: event -> file, or 'off'); '' = the built-in sounds
     loadingGif: string // the admin's loading animation (a file in the media folder); '' = the built-in one
     loadingText: string // the line on the loading screen    
+      // home screen styling
+    homeNameFont: string
+    homeNameSize: number
+    homeNameColor: string
+    homeNameGap: number
+    homeRule: boolean
+    homeInstrFont: string
+    homeInstrSize: number
+    homeInstrColor: string
+    homeInstrGap: number
+    homeBtnFont: string
+    homeBtnSize: number
+    homeBtnColor: string
+    homeBtnGap: number
+    homeGhostFont: string
+    homeGhostSize: number
+    homeGhostColor: string
+    homeOffsetY: number
     // copies, magnets and prices
     askCopies: boolean // false = skip the "how many copies" screen
     currencySymbol: string

@@ -61,7 +61,9 @@ function strings(v: unknown, maxItems: number, maxLen: number): string[] {
 // The settings a preset remembers (only known names; text, numbers or true/false).
 const PRESET_KEYS = [
   'brandName', 'brandInstructions', 'brandButton', 'theme', 'themeCustom', 'loadingGif', 'loadingText',
-  'extraPrintPrice', 'magnetEnabled', 'magnetPrice', 'paymentQrOptions', 'paymentCashNote', 'paymentCashIcon'
+  'extraPrintPrice', 'magnetEnabled', 'magnetPrice', 'paymentQrOptions', 'paymentCashNote', 'paymentCashIcon',
+  'homeNameFont', 'homeNameSize', 'homeNameColor', 'homeNameGap', 'homeRule', 'homeInstrFont', 'homeInstrSize', 'homeInstrColor',
+  'homeInstrGap', 'homeBtnFont', 'homeBtnSize', 'homeBtnColor', 'homeBtnGap', 'homeGhostFont', 'homeGhostSize', 'homeGhostColor', 'homeOffsetY'
 ]
 function presetSettings(v: unknown): Record<string, string | number | boolean> {
   const out: Record<string, string | number | boolean> = {}

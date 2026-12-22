@@ -10,6 +10,7 @@ import { getLayoutById } from '../config/layouts'
 import { getTemplateById } from '../config/templates'
 import { printSession, printTestPage, saveSheetFor } from '../render/printing'
 import { PAPERS } from '../render/sheet'
+import { HomeEditor } from '../components/HomeEditor'
 import { LoadingScreenRows } from '../components/LoadingScreenRows'
 import { PaymentRows } from '../components/PaymentRows'
 import { SoundRows } from '../components/SoundRows'
@@ -31,9 +32,10 @@ let failedAttempts = 0
 let lockedUntil = 0
 
 type Tab = 'sessions' | 'content' | 'storage' | 'check' | 'settings'
-type SettingsTab = 'look' | 'camera' | 'sound' | 'prices' | 'online' | 'printing' | 'system'
+type SettingsTab = 'look' | 'home' | 'camera' | 'sound' | 'prices' | 'online' | 'printing' | 'system'
 const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: 'look', label: 'Look & text' },
+  { id: 'home', label: 'Home screen' },
   { id: 'camera', label: 'Camera & clip' },
   { id: 'sound', label: 'Sound' },
   { id: 'prices', label: 'Copies & prices' },
@@ -532,6 +534,7 @@ function AdminPanel(): React.JSX.Element {
               </>
             )}
 
+            {settingsTab === 'home' && <HomeEditor />}
             {settingsTab === 'sound' && (
               <>
                 <h2 className="group-title">Sound effects</h2>

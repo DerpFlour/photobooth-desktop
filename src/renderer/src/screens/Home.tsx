@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { HomeBlock } from '../components/HomeBlock'
 import { useStageScale } from '../components/Stage'
 import { RecentStrip, SampleStrip, StripVariant } from '../components/SampleStrip'
 import { useNav } from '../state/nav'
@@ -69,9 +70,7 @@ export function Home(): React.JSX.Element {
     nav.go({ name: 'layout' })
   }
 
-  // Long names get a smaller logo so they always fit between the side strips.
   const name = settings.brandName || 'Click'
-  const logoSize = Math.max(90, Math.min(230, Math.floor(1400 / (name.length * 0.62))))
 
   return (
     <div className="screen home">
@@ -102,28 +101,10 @@ export function Home(): React.JSX.Element {
         document.body
       )}
 
-      <div className="home2">
-        <h1
-          className="brand"
-          style={{ fontSize: logoSize }}
-          onPointerDown={holdStart}
-          onPointerUp={holdEnd}
-          onPointerLeave={holdEnd}
-          onPointerCancel={holdEnd}
-        >
-          {name}
-        </h1>
-        <div className="brand-rule" />
-        <p className="brand-instructions">{settings.brandInstructions}</p>
-        <button className="hero-btn" onClick={start}>
-          {settings.brandButton || 'Take pictures'}
-        </button>
-        {settings.showRecentOnHome && (
-          <button className="ghost-btn" onClick={() => nav.go({ name: 'gallery' })}>
-            View recent sessions
-          </button>
-        )}
-      </div>
+      <HomeBlock
+        settings={settings}
+        handlers={{ onHoldStart: holdStart, onHoldEnd: holdEnd, onStart: start, onRecent: () => nav.go({ name: 'gallery' }) }}
+      />
     </div>
   )
 }

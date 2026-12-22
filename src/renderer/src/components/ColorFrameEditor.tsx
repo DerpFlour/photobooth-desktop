@@ -48,9 +48,10 @@ export function ColorFrameEditor(props: {
 
   return (
     <Overlay zIndex={1700}>
-      <div className="confirm" style={{ maxWidth: 1600, width: 1600, textAlign: 'left' }}>
-        <h2 style={{ textAlign: 'center' }}>{initial ? 'Edit color frame' : 'New color frame (for every layout)'}</h2>
-        <div style={{ display: 'flex', gap: 48, alignItems: 'flex-start' }}>
+      <div className="confirm" style={{ maxWidth: 1600, width: 1600, maxHeight: 980, display: 'flex', flexDirection: 'column', textAlign: 'left', overflow: 'hidden' }}>
+        <h2 style={{ textAlign: 'center', flexShrink: 0 }}>{initial ? 'Edit color frame' : 'New color frame (for every layout)'}</h2>
+        {/* This part scrolls, so the buttons below always stay on the screen */}
+        <div style={{ display: 'flex', gap: 48, alignItems: 'flex-start', flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: 8 }}>
           <div style={{ minWidth: 580, display: 'flex', justifyContent: 'center' }}>
             {props.layout && <LayoutPreview layout={props.layout} template={preview} height={previewHeight} />}
           </div>
@@ -93,7 +94,7 @@ export function ColorFrameEditor(props: {
             )}
           </div>
         </div>
-        <div className="modal-buttons" style={{ justifyContent: 'center' }}>
+        <div className="modal-buttons" style={{ justifyContent: 'center', flexShrink: 0 }}>
           <Button label="Cancel" variant="secondary" onClick={props.onClose} />
           <Button label="Save frame" onClick={save} />
         </div>
